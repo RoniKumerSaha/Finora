@@ -4684,6 +4684,784 @@ main > * {
   padding: 2px 0 14px;
 }
 
+/* ============================================================
+   THE MONTH CERTIFICATE — the ledger sheet on /plan/month.
+
+   The Month Planner is one sheet of paper: numbered rows, a
+   Total, an income field, and the saving that falls out of them.
+   It is a FORM, not a link, so it does NOT take the sheet-lift
+   hover (that rule belongs to documents you pick up, and this
+   one you fill in) and it does NOT take `.debt-cert`'s tone
+   wash (a debt is a live obligation; a month's plan is not).
+
+   So it is its own family — but built from the same parts: the
+   same 6px radius, the same perforated tear, the same plain
+   paper, the same dashed PLANNED stamp.
+
+   THE ALIGNMENT RULE. Every money figure on the sheet — the row
+   amounts, the Total, the Month Saving — lands on ONE right
+   edge. Two things make that work:
+
+     1. The eye and the ✕ are `position: absolute` over the
+        row's right edge, so they no longer occupy grid columns
+        and cannot push the numbers sideways.
+     2. The row amount carries a 64px right pad — the two 26px
+        buttons and their gap — so the figure HOLDS ITS PLACE
+        when the buttons fade in on hover. The Total and the
+        Saving are pulled back by the same 64px (`.month-cert__edge`),
+        so all three meet on one rule.
+   ============================================================ */
+
+.month-cert {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  padding: 20px 22px 24px;
+  background: var(--surface-3);
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 46%),
+    linear-gradient(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.18));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card), var(--card-inset);
+  font-family: var(--font-app);
+}
+
+/* The perforated tear — the same band the certificates and the
+   plan papers use, so the month sheet belongs to the family. */
+.month-cert::before,
+.month-cert::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9px;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(circle at 7px 4.5px, var(--bg) 3.4px, transparent 3.6px) 0 0 / 14px 9px repeat-x,
+    radial-gradient(circle at 7px 4.5px, transparent 2.6px, rgba(0, 0, 0, 0.55) 3.4px, transparent 4.2px) 0 0 / 14px 9px repeat-x;
+}
+.month-cert::before { top: 0; }
+.month-cert::after { bottom: 0; }
+
+/* The head — the month's name and serial on the left, the stamp
+   and the save button on the right. */
+.month-cert__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.month-cert__name {
+  font-size: var(--text-15);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.month-cert__serial {
+  font-size: var(--text-10);
+  color: var(--muted);
+  letter-spacing: var(--tracking-wide);
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The head's right-hand cluster — stamp and button. */
+.month-cert__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+/* ---- The ledger rows ---- */
+
+.month-cert__ledger {
+  display: flex;
+  flex-direction: column;
+}
+
+.month-cert__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border-2);
+  transition: background 150ms ease;
+}
+.month-cert__row:last-child { border-bottom: 0; }
+@media (hover: hover) {
+  .month-cert__row:hover { background: rgba(255, 255, 255, 0.02); }
+}
+
+/* The circled, tilted index — the row's number, stamped by hand.
+
+   The circles are ALL the same ink. A row number is a position,
+   not a status: giving each one its own hue turned the column into
+   a row of traffic lights, and the yellow one nearly vanished
+   against the dark sheet. So the index takes the sheet's own
+   muted ink, and the row's tone lives where it belongs — in the
+   figure and the name. */
+.month-cert__no {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-11);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  align-self: center;
+  transform: rotate(-8deg);
+  transition: transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1), color 150ms ease, border-color 150ms ease;
+}
+@media (hover: hover) {
+  .month-cert__row:hover .month-cert__no {
+    transform: rotate(-9deg) scale(1.06);
+    color: var(--ink);
+    border-color: var(--muted-2);
+  }
+}
+
+/* The row's name — the click target that opens the item editor. */
+.month-cert__name {
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+}
+.month-cert__name:hover { color: var(--primary); }
+.month-cert__name:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+
+/* The row's sub-label — "Monthly · Housing", "set aside · not counted". */
+.month-cert__sub {
+  font-size: var(--text-10);
+  color: var(--muted);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+/* The AMOUNT cell — the figure and its editor share this wrapper,
+   so they land on the same right edge. The wrapper reserves the
+   verbs' footprint (two 24px controls and the gap between them)
+   as padding on its RIGHT, which is what holds the figure clear of
+   the buttons when they fade in on hover. */
+.month-cert__amtcell {
+  display: block;
+  padding-right: 56px;
+  text-align: right;
+}
+
+/* The row's AMOUNT. */
+.month-cert__amt {
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* The AMOUNT that is currently being typed replaces the figure in
+   the same grid column — so it must hold the SAME right edge. The
+   row's right pad is the buttons' footprint, and the buttons step
+   aside while the editor is open, so the editor takes that space
+   back and its text lands exactly where the committed figure will. */
+/* The inline editor that replaces the amount while it is being
+   typed.
+
+   It sits in the SAME cell as the figure it replaces, so it
+   inherits the same right edge — but it does NOT paint a hard box
+   over the row. A bright outlined rectangle next to the figure
+   read as a different kind of object entirely, and it swallowed
+   the verbs beside it.
+
+   Instead the field is drawn as the FIGURE ITSELF: the same weight,
+   the same size, the same right edge, on a soft recessed well with
+   a hairline bottom rule. The verbs step aside while it is open, so
+   the numbers never overlap. */
+.month-cert__row:has(.month-cert__amt-input) .month-cert__eye,
+.month-cert__row:has(.month-cert__amt-input) .month-cert__x {
+  opacity: 0;
+  pointer-events: none;
+}
+.month-cert__amt-input {
+  font-family: inherit;
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  /* Sized to the number, not to the column. The column is wide
+     because the row's other cells are; a field that filled it
+     left the digits stranded at the far end of a long empty box.
+     The width tracks the committed figure's width, so the field
+     sits where the figure was and grows only if the number does. */
+  width: 9ch;
+  min-width: 7ch;
+  max-width: 14ch;
+  padding: 3px 7px 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-bottom-color: var(--primary);
+  border-radius: 6px;
+  outline: none;
+  -moz-appearance: textfield;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+.month-cert__amt-input::-webkit-outer-spin-button,
+.month-cert__amt-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.month-cert__amt-input:focus-visible {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+
+/* The pull-back that puts the Total and the Saving on the SAME
+   right edge as the row amounts. */
+.month-cert__edge { margin-right: 56px; }
+
+/* ---- The two row verbs ----
+
+   The eye and the ✕ answer two different questions: the eye says
+   "keep this here, stop counting it", the ✕ says "remove it".
+   The number itself is the edit affordance, so there is no third
+   button saying the same thing twice.
+
+   Both sit ABSOLUTE over the row's right edge, so neither of them
+   can push the figures sideways. */
+
+.month-cert__eye,
+.month-cert__x {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  /* A quiet outline rather than a filled disc. The filled version
+     read as two solid buttons parked next to the figure and pulled
+     the eye away from the number; the hairline ring keeps them
+     available without competing with the amount. */
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted-2);
+  opacity: 0;
+  transition: opacity 150ms ease, color 150ms ease, border-color 150ms ease;
+  cursor: pointer;
+  padding: 0;
+}
+.month-cert__eye { right: 28px; }
+.month-cert__x { right: 2px; }
+
+@media (hover: hover) {
+  .month-cert__row:hover .month-cert__eye,
+  .month-cert__row:hover .month-cert__x { opacity: 1; }
+  .month-cert__eye:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+  .month-cert__x:hover {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  }
+}
+.month-cert__eye svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.month-cert__x svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+.month-cert__eye:focus-visible,
+.month-cert__x:focus-visible {
+  opacity: 1;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+/* Touch. On a phone there is no hover, so the controls would
+   never appear — the row would be read-only. The app is
+   Bangladesh-first and mobile is the primary target, so the two
+   verbs are always visible where there is no pointer to reveal
+   them. */
+@media (hover: none) {
+  .month-cert__eye,
+  .month-cert__x { opacity: 1; }
+}
+
+/* ---- The set-aside row ----
+
+   A set-aside row is not deleted and not struck: it stays in the
+   plan and keeps its place, it just stops counting. So it loses
+   its tone (the circle goes quiet) and the amount drops to the
+   margin in a hollow style — "still there, not counted" rather
+   than "gone". The eye stays lit because a set-aside row is the
+   one you most need to be able to bring back. */
+.month-cert__row--aside { opacity: 0.55; }
+@media (hover: hover) {
+  .month-cert__row--aside:hover { opacity: 1; }
+}
+.month-cert__row--aside .month-cert__no { border-color: var(--muted-2); color: var(--muted-2); }
+.month-cert__row--aside .month-cert__name { color: var(--muted); }
+.month-cert__row--aside .month-cert__sub { color: var(--muted-2); }
+.month-cert__row--aside .month-cert__amt {
+  color: var(--muted);
+  font-weight: 500;
+  text-decoration: line-through;
+  text-decoration-color: var(--muted-2);
+  text-decoration-thickness: 1.5px;
+}
+.month-cert__row--aside .month-cert__eye {
+  opacity: 1;
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+@media (hover: hover) {
+  .month-cert__row--aside .month-cert__eye:hover {
+    color: var(--primary);
+    border-color: color-mix(in srgb, var(--primary) 55%, transparent);
+  }
+}
+
+/* ---- The ADD FIELD row ---- */
+
+.month-cert__add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 11px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+  width: 100%;
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+  text-align: left;
+  font-family: inherit;
+}
+.month-cert__add:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-2));
+}
+.month-cert__add:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.month-cert__add-plus {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.month-cert__add-plus svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+.month-cert__add-t { font-size: var(--text-13); font-weight: 600; }
+.month-cert__add-s { font-size: var(--text-11); color: var(--muted); margin-top: 2px; }
+
+/* The OPEN state — the same dashed row, but now holding two text
+   inputs instead of the "Add Field" label: the name on the left,
+   the amount on the right. The dashed border stays — it is what
+   marks this row as "not a field yet" — and only its colour warms
+   up to say "you are typing here". */
+.month-cert__add--open {
+  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
+  background: color-mix(in srgb, var(--primary) 6%, var(--surface-2));
+  cursor: text;
+}
+.month-cert__add--open .month-cert__add-plus { color: var(--primary); }
+.month-cert__add-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-family: inherit;
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+  padding: 2px 0;
+}
+.month-cert__add-input::placeholder {
+  color: var(--muted);
+  font-weight: 500;
+}
+/* The amount half of the open row — the same right edge as every
+   figure on the sheet, so a typed amount lands exactly where the
+   committed one will. */
+.month-cert__add-amt {
+  flex: none;
+  width: 104px;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-family: inherit;
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding: 2px 0;
+}
+.month-cert__add-amt::placeholder {
+  color: var(--muted-2);
+  font-weight: 500;
+}
+.month-cert__add-sep {
+  flex: none;
+  color: var(--muted-2);
+  font-size: var(--text-13);
+  padding: 0 6px;
+}
+
+/* The SAVE ✓ and the DISCARD ✕ on the open row — the row's two
+   endings. The save commits the field; the ✕ throws the draft
+   away. Both are quiet outlines, so they read as verbs on the row
+   rather than as furniture. */
+.month-cert__add-save,
+.month-cert__add-x {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+.month-cert__add-save {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.month-cert__add-save:hover {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 70%, transparent);
+}
+.month-cert__add-save:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.month-cert__add-save svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.month-cert__add-x {
+  color: var(--muted-2);
+}
+.month-cert__add-x:hover {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+}
+.month-cert__add-x:focus-visible {
+  outline: none;
+  color: var(--danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.month-cert__add-x svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+}
+
+/* ---- The TOTAL rule ---- */
+
+.month-cert__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--divider);
+}
+.month-cert__rule-k {
+  font-size: var(--text-11);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+.month-cert__rule-n {
+  font-size: var(--text-22);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.month-cert__rule-n--primary { color: var(--primary); }
+.month-cert__rule-n--danger { color: var(--danger); }
+
+/* ---- The INCOME field ---- */
+
+.month-cert__income {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px dashed var(--divider);
+}
+
+/* ---- The SAVING rule ---- */
+
+.month-cert__saving {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--divider);
+}
+.month-cert__saving-n {
+  font-size: var(--text-22);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+  white-space: nowrap;
+}
+.month-cert__saving-n--deficit { color: var(--danger); }
+
+/* An empty month still shows its sheet — the user needs to see
+   the planner EXISTS. Only the figures collapse to a dash. */
+.month-cert__empty {
+  font-size: var(--text-12);
+  color: var(--muted);
+  padding: 4px 0 2px;
+}
+
+/* The popover that holds the preset templates behind Add Field. */
+.month-cert__presets {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+
+/* ============================================================
+   THE ITEM EDITOR
+
+   The modal that opens when a ledger row's name is tapped. It is
+   NOT a second card with its own visual language — it is a
+   FRAGMENT OF THE SHEET: the same paper, the same type scale,
+   the same rule lines, the same three verbs. Everything the old
+   editor carried that the sheet does not (the big preview card,
+   the "BUDGET SET" pill) is gone, because the sheet already
+   shows the row the user is editing — a second copy of it was
+   just noise.
+
+   The one field it owns is the BUDGET, set in a recessed well
+   (the same well the inline row editor uses), so a figure being
+   typed looks the same wherever it is typed.
+   ============================================================ */
+
+.month-cert__editor {
+  position: relative;
+  width: 380px;
+  max-width: 100%;
+  padding: 20px 22px 16px;
+  border-radius: 6px;
+  background: var(--surface-3);
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 46%),
+    linear-gradient(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.18));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-modal), var(--card-inset);
+  font-family: var(--font-app);
+  animation: modal-pop-in 180ms ease-out both;
+}
+
+/* The head — the field's name on the left, the close on the right. */
+.month-cert__editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.month-cert__editor-name {
+  margin: 0;
+  font-size: var(--text-15);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+/* The budget field — a label on the left, the well on the right,
+   the way the sheet's own rules read. */
+.month-cert__editor-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--divider);
+}
+.month-cert__editor-amountbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px 4px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-bottom-color: var(--primary);
+  border-radius: 6px;
+  transition: border-color 150ms ease, background 150ms ease;
+}
+.month-cert__editor-amountbox:focus-within {
+  border-color: var(--primary);
+  background: var(--surface);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 22%, transparent);
+}
+.month-cert__editor-cur {
+  color: var(--muted);
+  font-size: var(--text-13);
+}
+.month-cert__editor-input {
+  font-family: inherit;
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  width: 9ch;
+  min-width: 7ch;
+  max-width: 14ch;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  -moz-appearance: textfield;
+}
+.month-cert__editor-input::-webkit-outer-spin-button,
+.month-cert__editor-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.month-cert__editor-input::placeholder { color: var(--muted); font-weight: 500; }
+
+/* The foot — Discard and Save, together on the right. */
+.month-cert__editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--divider);
+}
+.month-cert__editor-act {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--text-12);
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease, background 150ms ease;
+}
+.month-cert__editor-act:hover {
+  color: var(--ink);
+  border-color: var(--muted-2);
+}
+.month-cert__editor-act:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.month-cert__editor-act svg { width: 10px; height: 10px; }
+.month-cert__editor-act--primary {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.month-cert__editor-act--primary:hover {
+  color: var(--primary);
+  border-color: color-mix(in srgb, var(--primary) 70%, transparent);
+}
+
 /* Cash-flow polyline draw-in — uses stroke-dasharray + dashoffset
    to "draw" the line left-to-right. Caller sets `stroke-dasharray`
    and `stroke-dashoffset` on the polyline so the dash equals the

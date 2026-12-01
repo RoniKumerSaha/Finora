@@ -179,6 +179,10 @@ export interface PlanCategory {
   planned: number;
   /** Tonal hint for the chip in the grid. Driven by `tone` or auto. */
   tone?: 'primary' | 'accent' | 'info' | 'warn' | 'violet' | 'danger' | 'success';
+  /** Set aside: stays in the plan but stops counting toward the Total. */
+  aside?: boolean;
+  /** Optional sub-label, e.g. "Monthly · Housing". */
+  group?: string;
 }
 
 /** A single line item inside a PlanCategory (e.g. "Café × 4 = 800"). */

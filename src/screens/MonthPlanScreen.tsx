@@ -1,17 +1,34 @@
 /**
- * MonthPlanScreen — Month Planner.
+ * MonthPlanScreen — the Month Planner, as ONE certificate.
  *
- * Visual target: docs/ux-designs/ux-finora-2026-08-17-month-planner/
- * .working-jars-redesign/index.html — variant #5 (progress ring).
- * Each item is a card with a conic-gradient ring around the emoji
- * and a compact body on the right showing the planned amount, the
- * budget, and a coloured percent label. The 3-step palette (blue /
- * green / red) matches the Event Planner category cards.
+ * The month used to be a grid of jar tiles plus a separate
+ * "Quick total" panel that owned a SECOND, ephemeral copy of the
+ * income-minus-spending arithmetic. Income was typed in one place
+ * and lived only in component state, so it reset on refresh; and
+ * the `planned` field on `PlanCategory` was written as 0 at
+ * creation and never edited, so the plan's own `saved` figure was
+ * permanently zero.
  *
- * 2026-08-17 polish: editor moved into a modal pop-up so the tile
- * grid stays put while editing; income is editable inline above the
- * summary strip. Plan items are user-visible as "items" (not "jars") —
- * the metaphors are still code-named `Jar*` internally.
+ * Now the month is a single SHEET of paper: numbered ledger rows,
+ * a Total, an editable income field, and the Month Saving that
+ * falls out of them. One card, one source of truth. The income
+ * persists (it lives on `MonthPlan.plannedIncome`, which the store
+ * already knows how to patch), and the saving is COMPUTED, never
+ * typed.
+ *
+ * The two row verbs answer different questions:
+ *   - the EYE says "keep this here, stop counting it" (reversible)
+ *   - the ✕   says "remove it" (after a confirm)
+ *
+ * A field is added by TYPING ITS NAME — one plain text line, in
+ * place. There are no templates and no emoji picker: the user names
+ * the things they spend on, in their own words.
+ *
+ * Every money figure on the sheet — the row amounts, the Total, the
+ * Month Saving — lands on ONE right edge. The eye and the ✕ are
+ * positioned absolutely over that edge, and the row amount holds a
+ * 64px right pad, so the figures never move when the controls
+ * fade in.
  */
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -19,20 +36,8 @@ import { useNavigate } from 'react-router-dom';
 import { useStore } from '../domain/store';
 import * as plans from '../domain/plans';
 import { fmtBDT, clampNonNegative } from '../lib/format';
-import { Button } from '../components/Button';
-import { Field, Input } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
-import { EmojiPicker } from '../components/planner/EmojiPicker';
-import { PresetBudgetCards } from '../components/planner/PresetBudgetCards';
-import {
-  BatchEditorControls,
-  BatchFloatingBar,
-  SelectionModeToggle,
-} from '../components/planner/BatchBudgetEditor';
-import { CategoryGlyph } from '../components/icons/categoryGlyphs';
-import { suggestEmojiForName } from '../lib/categoryEmoji';
 import type { PlanCategory } from '../domain/types';
-import { CardTotalChecker } from './plan/CardTotalChecker';
 
 export function MonthPlanScreen() {
   const navigate = useNavigate();
@@ -40,49 +45,32 @@ export function MonthPlanScreen() {
   const addCategory = useStore(s => s.addMonthCategory);
   const updateCategory = useStore(s => s.updateMonthCategory);
   const removeCategory = useStore(s => s.removeMonthCategory);
-  const showBanner = useStore(s => s.showBanner);
+  const patchMonthPlan = useStore(s => s.patchMonthPlan);
 
   // Always edits the current calendar month — the screen no longer
   // surfaces a month selector, so there is only ever one active plan.
   const activeKey = plans.monthKey();
   const [selectedCatId, setSelectedCatId] = useState<string | null>(null);
-  const [newItemOpen, setNewItemOpen] = useState(false);
-  // Selection-mode lives at the screen level so the grid header
-  // (toggle pill) and the grid tiles (checkbox overlay) stay in
-  // sync. The floating bar reads it; the editor modal reads it too.
-  const [selectionMode, setSelectionMode] = useState(false);
-  const [batchSelected, setBatchSelected] = useState<Set<string>>(() => new Set());
-  const [batchEditorOpen, setBatchEditorOpen] = useState(false);
+  // The Add Field row is an inline text line, not a modal — so the
+  // only state it needs is "is it open".
+  const [addingField, setAddingField] = useState(false);
+  // The row whose AMOUNT is being typed. Only one at a time — the
+  // amount is edited in place, so a second editor would have
+  // nowhere to live.
+  const [editingAmtId, setEditingAmtId] = useState<string | null>(null);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const plan = plans.ensureMonthPlan(state, activeKey);
-
-  function startNewCategory() {
-    setNewItemOpen(true);
-    setSelectedCatId(null);
-  }
-
-  function commitNewCategory(input: { emoji: string; name: string; budget: number; planned: number }) {
-    if (!input.name.trim()) {
-      showBanner({ what: 'Name the item', why: 'An item without a name has no plan.', fix: 'Type a name (e.g. "Groceries") then save.' });
-      return;
-    }
-    addCategory(activeKey, {
-      emoji: input.emoji,
-      name: input.name.trim(),
-      budget: input.budget,
-      planned: input.planned,
-      tone: plans.PLAN_TONES[plan.categories.length % plans.PLAN_TONES.length],
-    });
-    setNewItemOpen(false);
-  }
+  const summary = plans.summariseMonthLedger(plan);
 
   const selectedCat = selectedCatId
     ? plan.categories.find(c => c.id === selectedCatId) ?? null
     : null;
 
+  const monthLabel = plans.monthLabel(activeKey);
+
   return (
-    <div className="flex flex-col gap-5 max-w-5xl w-full">
+    <div className="flex flex-col gap-5 max-w-3xl w-full">
       {/* Top-row back link — same arrow text-link used by GoalDetail
           and EventPlanDetail so every "planner" / "goal" surface
           across the app shares one back affordance. */}
@@ -93,544 +81,541 @@ export function MonthPlanScreen() {
           className="text-muted t-13 hover:text-ink transition"
         >{'\u2190'} Plans</button>
       </div>
+
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="heading h1-screen">Plan my month</h1>
+        <h1 className="heading h1-screen">Plan my month</h1>
+        {/* The month chip — the sheet's own subject. The planner
+            always edits the current month, so this names it rather
+            than offering a switcher. */}
+        <div
+          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-pill border border-border bg-surface-2 t-12 font-semibold text-ink whitespace-nowrap"
+        >
+          <span
+            aria-hidden
+            className="w-1.5 h-1.5 rounded-full"
+            style={{ background: 'var(--accent)' }}
+          />
+          {monthLabel}
         </div>
-        <div className="flex items-center gap-3 shrink-0">
-          {plan.categories.length > 0 && (
-            <div className="flex items-center gap-2 t-12 text-muted">
-              <span
-                aria-hidden
-                className="w-1.5 h-1.5 rounded-full"
-                style={{ background: 'var(--primary)' }}
-              />
-              <span>
-                <b className="text-ink font-bold t-15">{plan.categories.length}</b>
-                <span className="ml-1">card{plan.categories.length === 1 ? '' : 's'} in plan</span>
-              </span>
+      </div>
+
+      {/* ═══ THE SHEET ═══════════════════════════════════════════ */}
+      <section className="month-cert" aria-label={`Month plan for ${monthLabel}`}>
+        <div className="month-cert__head">
+          <div className="min-w-0">
+            <div className="month-cert__name">{monthLabel}</div>
+            <div className="month-cert__serial">
+              NO. MP-{activeKey} · MONTH PLAN
             </div>
+          </div>
+          <div className="month-cert__actions">
+            <span className="debt-cert__stamp debt-cert__stamp--planned">Planned</span>
+          </div>
+        </div>
+
+        {/* ---- The ledger ---- */}
+        <div className="month-cert__ledger" style={{ marginTop: 14 }}>
+          {plan.categories.length === 0 ? (
+            <div className="month-cert__empty">
+              Nothing planned yet — add a field below to start the month.
+            </div>
+          ) : (
+            plan.categories.map((cat, i) => (
+              <LedgerRow
+                key={cat.id}
+                cat={cat}
+                index={i + 1}
+                editing={editingAmtId === cat.id}
+                onEditStart={() => setEditingAmtId(cat.id)}
+                onEditEnd={() => setEditingAmtId(null)}
+                onCommitAmount={n => updateCategory(activeKey, cat.id, { budget: n })}
+                onOpen={() => setSelectedCatId(cat.id)}
+                onToggleAside={() => {
+                  updateCategory(activeKey, cat.id, { aside: !cat.aside });
+                }}
+                onRemove={async () => {
+                  // Confirm before discarding the item — pure scratch,
+                  // but a tap in the wrong place shouldn't lose work.
+                  const ok = await confirm({
+                    title: `Delete “${cat.name}”?`,
+                    body: 'This item will be removed from this month\u2019s plan.',
+                    dangerText: 'The budget value for this item is removed.',
+                    confirmLabel: 'Delete',
+                    danger: true,
+                  });
+                  if (!ok) return;
+                  removeCategory(activeKey, cat.id);
+                  if (selectedCatId === cat.id) setSelectedCatId(null);
+                }}
+              />
+            ))
           )}
         </div>
-      </div>
 
-      {/* Deficit warning removed: income is no longer a per-plan surface,
-          so the "planning to spend more than income" comparison no
-          longer applies. */}
-
-      {/* Card-total checker — multi-select checklist for a quick sum
-          of selected items in this month. Sits between the summary
-          strip and the items grid so it's the first thing the user
-          sees when they want to know "if I pay these today, how
-          much?". */}
-      <CardTotalChecker />
-
-      {/* Quick-start preset cards — one-click starter set covering
-          typical Bangladesh household budget categories (rent,
-          groceries, utilities, transport, etc.). Each card lands
-          with budget 0 so the user can edit and commit. Hidden
-          once the user already has items so it doesn't compete with
-          the working plan. */}
-      <PresetBudgetCards
-        activeKey={activeKey}
-        existing={plan.categories}
-      />
-
-      {/* Grid panel: sits on --bg (page). Items use --surface-2 so each
-          card visually lifts off the panel — the previous version
-          had cards matching the panel exactly and only borders
-          separated them. The grid header holds the selection-mode
-          toggle so the user can switch to "select multiple" any
-          time without leaving the grid. */}
-      <div className="rounded-card border border-border p-6" style={{ background: 'var(--bg)' }}>
-        <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
-          <div className="flex items-center gap-2 min-w-0">
-            <div className="label">
-              Your items
-            </div>
-            <div className="inline-flex items-center justify-center min-w-[22px] h-5 px-1.5 rounded-pill bg-surface-2 t-11 font-bold tabular text-ink border border-border">
-              {plan.categories.length}
-            </div>
-            {selectionMode && (
-              <span className="t-12 text-primary font-semibold">
-                · Tap cards to select
-              </span>
-            )}
-          </div>
-          <SelectionModeToggle
-            selectionMode={selectionMode}
-            onToggle={() => {
-              setSelectionMode(v => {
-                if (v) setBatchSelected(new Set());
-                return !v;
+        {/* ---- Add Field ----
+            No templates, no emoji picker, no modal. The user types
+            a name and the field appears — one text line, in place,
+            right where it will live on the sheet. */}
+        {addingField ? (
+          <AddFieldInput
+            onCommit={(name, amount) => {
+              addCategory(activeKey, {
+                emoji: '',
+                name,
+                budget: amount,
+                planned: 0,
+                tone: plans.PLAN_TONES[plan.categories.length % plans.PLAN_TONES.length],
               });
+              setAddingField(false);
             }}
-            selectedCount={batchSelected.size}
-            totalCount={plan.categories.length}
+            onCancel={() => setAddingField(false)}
           />
-        </div>
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          {plan.categories.map(c => (
-            <JarTile
-              key={c.id}
-              cat={c}
-              selected={c.id === selectedCatId}
-              selectionMode={selectionMode}
-              isSelectedForBatch={batchSelected.has(c.id)}
-              onSelect={() => {
-                if (selectionMode) {
-                  // Toggle selection; do NOT open the editor modal
-                  // in selection mode — tapping the card just picks /
-                  // unpicks it.
-                  setBatchSelected(prev => {
-                    const next = new Set(prev);
-                    if (next.has(c.id)) next.delete(c.id); else next.add(c.id);
-                    return next;
-                  });
-                  return;
-                }
-                setSelectedCatId(c.id);
-                setNewItemOpen(false);
-              }}
-              onRemove={async () => {
-                // Confirm before discarding the item — pure scratch,
-                // but a tap in the wrong place shouldn't lose work.
-                const ok = await confirm({
-                  title: `Delete “${c.name}”?`,
-                  body: 'This item will be removed from this month\u2019s plan.',
-                  dangerText: 'The budget value for this item is removed.',
-                  confirmLabel: 'Delete',
-                  danger: true,
-                });
-                if (!ok) return;
-                removeCategory(activeKey, c.id);
-                if (selectedCatId === c.id) setSelectedCatId(null);
-                setBatchSelected(prev => {
-                  if (!prev.has(c.id)) return prev;
-                  const next = new Set(prev);
-                  next.delete(c.id);
-                  return next;
-                });
-              }}
-            />
-          ))}
+        ) : (
           <button
             type="button"
-            onClick={startNewCategory}
-            aria-label="Add new item"
-            className="min-h-[110px] rounded-card border border-dashed border-border text-muted hover:text-primary hover:border-primary t-13 font-semibold px-4 py-3 flex flex-col items-center justify-center gap-1.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-            style={{ background: 'color-mix(in srgb, var(--surface-2) 60%, transparent)' }}
+            onClick={() => setAddingField(true)}
+            className="month-cert__add"
           >
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-full border border-dashed border-current" aria-hidden>
-              <svg width="16" height="16" viewBox="0 0 14 14" fill="none">
-                <path d="M7 1.5 V12.5 M1.5 7 H12.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <span className="month-cert__add-plus" aria-hidden>
+              <svg viewBox="0 0 14 14" fill="none">
+                <path d="M7 1.5 V12.5 M1.5 7 H12.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             </span>
-            <span>New item</span>
-            <span className="t-10 font-normal text-muted/80 text-center leading-tight px-1">
-              Custom card not in the picker
+            <span className="min-w-0">
+              <span className="month-cert__add-t block">Add Field</span>
+              <span className="month-cert__add-s block">Type a name — one per line</span>
             </span>
           </button>
-        </div>
-        {/* Legend / help text — explains what each affordance on
-            the items grid does so users don't have to guess. The
-            "tap to edit" hint is universal, but selection mode,
-            delete-X, and the new-item button are easy to miss. */}
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1.5 t-11 text-muted">
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex items-center justify-center w-4 h-4 rounded-full bg-primary text-primary-on" aria-hidden>
-              <svg width="9" height="9" viewBox="0 0 10 10" fill="none">
-                <path d="M2 5 L4.2 7.2 L8 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-            Selected — tap to open the budget editor
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <svg width="11" height="11" viewBox="0 0 14 14" fill="none" aria-hidden>
-              <path d="M3 3 L11 11 M11 3 L3 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-            </svg>
-            Hover a card to delete it
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="inline-flex items-center justify-center w-4 h-4 rounded border border-current" aria-hidden>
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
-                <path d="M2 5 L4.2 7.2 L8 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </span>
-            Tap “Select multiple” to bulk-edit budgets
+        )}
+
+        {/* ---- The TOTAL ---- */}
+        <div className="month-cert__total month-cert__edge">
+          <span className="month-cert__rule-k">Total</span>
+          <span className="month-cert__rule-n">
+            {summary.countedCount > 0 ? fmtBDT(summary.counted) : '—'}
           </span>
         </div>
-      </div>
 
-      {/* Floating selection action bar — slides up from the bottom
-          when selectionMode is on. The primary CTA opens the editor
-          modal directly (no intermediate chip-picker step). */}
-      <BatchFloatingBar
-        categories={plan.categories}
-        selectedIds={batchSelected}
-        selectionMode={selectionMode}
-        onClearSelection={() => setBatchSelected(new Set())}
-        onSelectAll={() => setBatchSelected(new Set(plan.categories.map(c => c.id)))}
-        onExitSelection={() => {
-          setSelectionMode(false);
-          setBatchSelected(new Set());
-        }}
-        onOpenEditor={() => setBatchEditorOpen(true)}
-      />
+        {/* ---- The INCOME ---- */}
+        <div className="month-cert__income">
+          <span className="month-cert__rule-k">Salary / Income</span>
+          <IncomeField
+            value={summary.income}
+            onCommit={n => patchMonthPlan(activeKey, { plannedIncome: n })}
+          />
+        </div>
 
-      {/* Editor modal — same Custom / Same amount / Adjust % / Clear
-          modes as before. Single store write per apply. */}
-      <BatchEditorControls
-        open={batchEditorOpen}
-        activeKey={activeKey}
-        categories={plan.categories}
-        selectedIds={Array.from(batchSelected)}
-        onDone={() => {
-          setBatchEditorOpen(false);
-          setSelectionMode(false);
-          setBatchSelected(new Set());
-        }}
-        onCancel={() => setBatchEditorOpen(false)}
-      />
+        {/* ---- The SAVING ----
+            The saving is what the income LEAVES BEHIND after the
+            counted cost. When the cost runs past the income the
+            sheet says MONTH DEBT and shows the shortfall — the same
+            `Math.max(0, …)` arithmetic the app has always used, so
+            the saving is never negative. */}
+        <div className="month-cert__saving month-cert__edge">
+          <span className="month-cert__rule-k">
+            {summary.deficit ? 'Month debt' : 'Month saving'}
+          </span>
+          <span className={[
+            'month-cert__saving-n',
+            summary.deficit ? 'month-cert__saving-n--deficit' : '',
+          ].join(' ')}>
+            {summary.deficit ? fmtBDT(summary.shortfall) : fmtBDT(summary.saved)}
+          </span>
+        </div>
+      </section>
 
-      {selectedCat && !selectionMode && (
+      {selectedCat && (
         <JarEditorModal
           cat={selectedCat}
           onUpdate={patch => updateCategory(activeKey, selectedCat.id, patch)}
-          onRemove={() => { removeCategory(activeKey, selectedCat.id); setSelectedCatId(null); }}
-          onEmpty={() => updateCategory(activeKey, selectedCat.id, { budget: 0 })}
           onClose={() => setSelectedCatId(null)}
         />
       )}
 
-      {newItemOpen && (
-        <NewItemModal
-          onSave={commitNewCategory}
-          onClose={() => setNewItemOpen(false)}
-        />
-      )}
-
       <div className="t-12 text-muted text-center">
-        ⓘ Tap an item to edit it in a pop-up. Changes save automatically.
+        ⓘ Tap a name to edit it in a pop-up, or tap an amount to type it here. Changes save automatically.
       </div>
       {confirmDialog}
     </div>
   );
 }
 
-/* ── Editable income pill (removed: income is no longer a per-plan
-      field on this surface — the user only needs the items grid
-      and the deficit warning now). ──────────────────────────────── */
-
-/* ── Sub-components ──────────────────────────────────────────────── */
-
-// Tonal palette used to paint the ring of a budget-less item.
-// Deterministic per id (same item always gets the same colour).
-// Picks the same family as the Event Planner category tone palette
-// so the planners feel of-a-piece, minus the danger/success tones
-// (those read as status alerts, not decoration).
-const TONE_COLOR_VARS: ReadonlyArray<string> = [
-  'var(--primary)', 'var(--accent)', 'var(--info)',
-  'var(--warn)', 'var(--cyan)', 'var(--orange)',
-];
+/* ── The Add Field line ────────────────────────────────────────────── */
 
 /**
- * Pick a stable random colour from the tonal palette based on the
- * category id. Used for budget-less items so their ring still reads
- * as a card (full + coloured) rather than an empty hole.
+ * The inline line that names a new field AND its amount.
  *
- * The hash is trivial (sum of char codes modded into the palette
- * length) because distribution across 7 buckets doesn't need to be
- * cryptographic — we just want each id to land somewhere stable and
- * different-looking from its neighbours.
+ * One line, in place, where the field will land: the name on the
+ * left, the amount on the right, in the same place the committed
+ * figure will sit. Enter commits both, Escape cancels. A blank name
+ * commits nothing — the line just closes again.
+ *
+ * The amount is optional — a field with no budget yet is a field
+ * the user has named but not costed, which is a normal way to start
+ * a month.
  */
-function randomToneColor(id: string): string {
-  let h = 0;
-  for (let i = 0; i < id.length; i++) h = (h + id.charCodeAt(i)) | 0;
-  const idx = Math.abs(h) % TONE_COLOR_VARS.length;
-  return TONE_COLOR_VARS[idx];
-}
-
-
-function JarTile({
-  cat,
-  selected,
-  selectionMode,
-  isSelectedForBatch,
-  onSelect,
-  onRemove,
+function AddFieldInput({
+  onCommit,
+  onCancel,
 }: {
-  cat: PlanCategory;
-  selected: boolean;
-  selectionMode: boolean;
-  isSelectedForBatch: boolean;
-  onSelect: () => void;
-  onRemove: () => void;
+  onCommit: (name: string, amount: number) => void;
+  onCancel: () => void;
 }) {
-  const budget = Number(cat.budget) || 0;
-  const hasBudget = budget > 0;
+  const [name, setName] = useState('');
+  const [amount, setAmount] = useState('');
+  const nameRef = useRef<HTMLInputElement>(null);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { nameRef.current?.focus(); }, []);
 
-  // Visual states:
-  //   - Resting:       bordered, no extra overlay.
-  //   - Selected:      tinted border to confirm "this opens the editor".
-  //   - Selection mode, picked:  primary-tinted bg + ring + filled checkbox.
-  //   - Selection mode, unpicked: muted checkbox hint, neutral border.
-  // In selection mode we deliberately drop the hover-X delete button
-  // — the user is in "pick a batch" mode, not "edit a card" mode.
-  const showPickedOverlay = selectionMode && isSelectedForBatch;
-  const showEditorHi = !selectionMode && selected;
-  const accentBorder = showPickedOverlay
-    ? 'border-primary ring-2 ring-primary'
-    : selectionMode
-      ? 'border-border'
-      : selected
-        ? 'border-primary'
-        : 'border-border';
+  function commit() {
+    const trimmed = name.trim();
+    if (!trimmed) { onCancel(); return; }
+    onCommit(trimmed, clampNonNegative(amount));
+  }
+
+  // The row closes when the pointer leaves it — NOT when one of
+  // its own inputs loses focus. Blurring the name to click the
+  // amount is a normal move, not a decision to finish, so the
+  // amount input must not commit on blur.
+  useEffect(() => {
+    function onPointerDown(e: PointerEvent) {
+      if (rowRef.current && !rowRef.current.contains(e.target as Node)) commit();
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [name, amount]);
 
   return (
-    <div className="relative group">
+    <div className="month-cert__add month-cert__add--open" ref={rowRef}>
+      <span className="month-cert__add-plus" aria-hidden>
+        <svg viewBox="0 0 14 14" fill="none">
+          <path d="M7 1.5 V12.5 M1.5 7 H12.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+        </svg>
+      </span>
+      <input
+        ref={nameRef}
+        type="text"
+        value={name}
+        onChange={e => setName(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            onCancel();
+          }
+        }}
+        placeholder="Name this field…"
+        aria-label="New field name"
+        className="month-cert__add-input"
+      />
+      <span className="month-cert__add-amtbox">
+        <span className="month-cert__add-sep" aria-hidden>৳</span>
+        <input
+          ref={amountRef}
+          type="number"
+          inputMode="decimal"
+          min={0}
+          value={amount}
+          onChange={e => setAmount(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              commit();
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              onCancel();
+            }
+          }}
+          placeholder="0"
+          aria-label="New field amount"
+          className="month-cert__add-amt"
+        />
+      </span>
+      {/* The SAVE and the DISCARD — the row's two endings. The
+          save commits the field; the ✕ throws the draft away.
+          Both are quiet outlines, so they read as verbs on the
+          row rather than as furniture. */}
       <button
         type="button"
-        onClick={onSelect}
-        aria-pressed={selectionMode ? isSelectedForBatch : undefined}
-        className={[
-          'w-full min-h-[88px] rounded-card border text-left px-4 py-3 flex items-center gap-3 transition',
-          selectionMode ? '' : 'hover:-translate-y-0.5',
-          accentBorder,
-        ].join(' ')}
-        style={{
-          background: showPickedOverlay
-            ? 'color-mix(in srgb, var(--primary) 14%, var(--surface-2))'
-            : 'var(--surface-2)',
-          boxShadow: showEditorHi
-            ? 'var(--shadow-planner-card-hi2)'
-            : showPickedOverlay
-              ? 'var(--shadow-planner-card-hi)'
-              : 'var(--shadow-planner-card)',
-        }}
+        onClick={commit}
+        aria-label="Save this field"
+        title="Add this field"
+        className="month-cert__add-save"
       >
-        {/* Icon tile — plain transparent wrapper (no progress ring,
-            no filled disc). The emoji floats directly on the card so
-            it reads as a glyph, not a tile. Sits next to the name on
-            the same row. */}
-        <span
-          aria-hidden
-          className="w-12 h-12 shrink-0 inline-flex items-center justify-center bg-transparent"
-        >
-          <CategoryGlyph name={cat.emoji} className="w-7 h-7 text-primary" />
-        </span>
-
-        {/* Body — title and budget figure. */}
-        <div className="flex flex-col gap-1 min-w-0 flex-1">
-          <div
-            className="t-13 font-semibold text-ink leading-snug truncate"
-            title={cat.name}
-          >
-            {cat.name}
-          </div>
-          <div className="flex items-baseline gap-1 min-w-0">
-            <span className="label-sm shrink-0">
-              Budget
-            </span>
-            <span className="font-bold t-15 text-ink tabular leading-none whitespace-nowrap truncate">
-              {hasBudget ? fmtBDT(budget) : '—'}
-            </span>
-          </div>
-        </div>
+        <svg viewBox="0 0 12 12" fill="none" aria-hidden>
+          <path d="M2 6 L5 9 L10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
-
-      {/* Selection-mode big checkbox — sits in the top-right corner
-          of the card. Always visible in selection mode so users see
-          "this is a pickable surface" without having to hover. In
-          normal mode it stays hidden (default hover-X takes its
-          place). The filled state shows a tick; the empty state
-          shows a faint hint ring so it's never "invisible". */}
-      {selectionMode ? (
-        <span
-          aria-hidden
-          className={[
-            'absolute top-2 right-2 w-7 h-7 rounded-full inline-flex items-center justify-center transition border-2',
-            isSelectedForBatch
-              ? 'bg-primary border-primary text-primary-on'
-              : 'bg-surface-2 border-border text-transparent',
-          ].join(' ')}
-        >
-          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-            <path d="M2.5 6 L5 8.5 L9.5 3.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </span>
-      ) : (
-        <button
-          type="button"
-          onClick={e => { e.stopPropagation(); onRemove(); }}
-          aria-label={`Delete ${cat.name}`}
-          title="Delete item"
-          className="absolute top-2 right-2 w-7 h-7 rounded-full inline-flex items-center justify-center text-muted hover:text-danger hover:bg-surface transition opacity-0 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-primary/40 [.group:hover>&]:opacity-100"
-          style={{ background: 'color-mix(in srgb, var(--surface) 60%, transparent)' }}
-        >
-          <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden>
-            <path d="M3 3 L11 11 M11 3 L3 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
-      )}
+      <button
+        type="button"
+        onClick={onCancel}
+        aria-label="Discard this field"
+        title="Discard"
+        className="month-cert__add-x"
+      >
+        <svg viewBox="0 0 14 14" fill="none" aria-hidden>
+          <path d="M3 3 L11 11 M11 3 L3 11" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+        </svg>
+      </button>
     </div>
   );
 }
 
-function NewItemModal({ onSave, onClose }: {
-  onSave: (input: { emoji: string; name: string; budget: number; planned: number }) => void;
-  onClose: () => void;
-}) {
-  // Local drafts so the user can type freely without committing half-
-  // typed values to the store (the existing JarEditorModal uses the
-  // same pattern). Escape closes; Enter submits the form.
-  //
-  // Create flow is budget-only: a fresh item starts at planned=0 and
-  // the user can bump the planned amount later (e.g. via the card
-  // total checker on /plan/month). No second field here.
-  const [emoji, setEmoji] = useState('🛒');
-  const [name, setName] = useState('');
-  const [budgetText, setBudgetText] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => { inputRef.current?.focus(); }, []);
-  // Auto-suggest an emoji as the user types — typing "rent" swaps
-  // the default emoji to 🏠, "groceries" to 🛒, etc. The user can
-  // still pick anything from the picker; this is just a hint.
-  const userPickedEmojiRef = useRef(false);
-  useEffect(() => {
-    if (userPickedEmojiRef.current) return;
-    const guess = suggestEmojiForName(name);
-    if (guess && guess !== emoji) setEmoji(guess);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name]);
-  useEffect(() => {
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
-    }
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+/* ── The income field ──────────────────────────────────────────────── */
 
-  function submit(e?: React.FormEvent) {
-    e?.preventDefault();
-    onSave({
-      emoji,
-      name: name.trim(),
-      budget: clampNonNegative(budgetText),
-      planned: 0,
-    });
+/**
+ * The income the user types for the month.
+ *
+ * A local string draft while typing, committed on Enter or on blur,
+ * and clamped at 0 — so a half-typed "8500" never lands in the
+ * store as 85, and a stray "-" never becomes a negative income.
+ */
+function IncomeField({ value, onCommit }: { value: number; onCommit: (n: number) => void }) {
+  const [draft, setDraft] = useState(value > 0 ? String(value) : '');
+  useEffect(() => { setDraft(value > 0 ? String(value) : ''); }, [value]);
+
+  function commit() {
+    const n = clampNonNegative(draft);
+    setDraft(n > 0 ? String(n) : '');
+    if (n !== value) onCommit(n);
   }
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="new-item-title"
-    >
-      <button
-        type="button"
-        aria-label="Close"
-        onClick={onClose}
-        className="absolute inset-0 cursor-default"
-        style={{
-          background: 'var(--overlay)',
-          backdropFilter: 'blur(8px)',
-          animation: 'backdrop-fade-in 180ms ease-out both',
+  return (
+    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-input border border-border bg-surface-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30 transition">
+      <span className="t-13 text-muted">৳</span>
+      <input
+        type="number"
+        inputMode="decimal"
+        min={0}
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+            (e.target as HTMLInputElement).blur();
+          }
         }}
+        onBlur={commit}
+        placeholder="0"
+        aria-label="Monthly income"
+        className="bg-transparent border-0 outline-none tabular w-[110px] text-right font-semibold text-ink t-13"
       />
-      <div
-        className="relative rounded-card w-[480px] max-w-full shadow-modal"
-        style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-modal), var(--card-inset)',
-          padding: '28px',
-          animation: 'modal-pop-in 180ms ease-out both',
-        }}
-      >
+    </span>
+  );
+}
+
+/* ── A ledger row ──────────────────────────────────────────────────── */
+
+function LedgerRow({
+  cat,
+  index,
+  editing,
+  onEditStart,
+  onEditEnd,
+  onCommitAmount,
+  onOpen,
+  onToggleAside,
+  onRemove,
+}: {
+  cat: PlanCategory;
+  index: number;
+  editing: boolean;
+  onEditStart: () => void;
+  onEditEnd: () => void;
+  onCommitAmount: (n: number) => void;
+  onOpen: () => void;
+  onToggleAside: () => void;
+  onRemove: () => void;
+}) {
+  const budget = Number(cat.budget) || 0;
+  const aside = !!cat.aside;
+
+  // The row's tone — the number's circle takes the category's own
+  // colour, falling back to the planner's rotation.
+  const tone = cat.tone ?? plans.PLAN_TONES[(index - 1) % plans.PLAN_TONES.length];
+
+  return (
+    <div
+      className={`month-cert__row${aside ? ' month-cert__row--aside' : ''}`}
+      style={{ ['--tone' as string]: `var(--${tone})` }}
+    >
+      <span className="month-cert__no" aria-hidden>{index}</span>
+
+      <div className="min-w-0">
         <button
           type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-3 right-3 w-8 h-8 rounded-full inline-flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+          onClick={onOpen}
+          className="month-cert__name"
+          title={`Edit ${cat.name}`}
         >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-            <path d="M2 2 L12 12 M12 2 L2 12" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
-          </svg>
+          {cat.emoji ? `${cat.emoji} ` : ''}{cat.name}
         </button>
-
-        <div className="mb-4 pr-8">
-          <h3 id="new-item-title" className="heading h3-modal m-0">Add new item</h3>
-          <div className="text-muted t-12 mt-1">
-            Pick an icon, name the item, set the budget. You can edit the budget later.
-          </div>
+        <div className="month-cert__sub">
+          {aside ? 'Set aside · not counted' : (cat.group ?? 'Counted')}
         </div>
-
-        <form onSubmit={submit} className="flex flex-col gap-4">
-          <div>
-            <div className="label mb-1.5">Icon</div>
-            <EmojiPicker value={emoji} onChange={(next) => { userPickedEmojiRef.current = true; setEmoji(next); }} />
-          </div>
-          <Field label="Name">
-            <Input
-              ref={inputRef}
-              value={name}
-              onChange={e => setName(e.target.value)}
-              placeholder="e.g. Groceries, Rent, Transport…"
-              autoFocus
-            />
-          </Field>
-          <Field label="Budget (optional)">
-            <Input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              value={budgetText}
-              onChange={e => setBudgetText(e.target.value)}
-              placeholder="0"
-            />
-          </Field>
-
-          <div className="flex justify-end gap-2 pt-1">
-            <Button variant="outlined-ghost" onClick={onClose}>Cancel</Button>
-            <Button variant="outlined-primary" type="submit">Save item</Button>
-          </div>
-        </form>
       </div>
-    </div>,
-    document.body,
+
+      {/* The amount cell. The figure and the editor share ONE
+          wrapper so they sit on the same right edge — the wrapper
+          reserves the buttons' footprint, and the editor simply
+          takes that space back while it is open. */}
+      <span className="month-cert__amtcell">
+        {editing ? (
+          <AmountEditor
+            value={budget}
+            onCommit={onCommitAmount}
+            onCancel={onEditEnd}
+          />
+        ) : (
+          <button
+            type="button"
+            onClick={onEditStart}
+            className="month-cert__amt"
+            aria-label={`Budget for ${cat.name}`}
+            title="Tap to edit the amount"
+          >
+            {fmtBDT(budget)}
+          </button>
+        )}
+      </span>
+
+      {/* The two row verbs, in a fixed order: EYE, ✕.
+
+          The amount itself opens the editor, so there is no separate
+          edit button — the figure IS the affordance, and the row
+          stays quiet until the user reaches for it. */}
+
+      {/* The EYE — "keep this here, stop counting it". It stays lit
+          on a set-aside row, because that is the row you most need
+          to be able to bring back. */}
+      <button
+        type="button"
+        onClick={onToggleAside}
+        aria-pressed={aside}
+        aria-label={aside ? `Count ${cat.name} again` : `Set aside ${cat.name}`}
+        title={aside ? 'Count this again' : 'Set aside — keep it, don’t count it'}
+        className="month-cert__eye"
+      >
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden>
+          <path d="M1.5 8 C1.5 8 4 3.5 8 3.5 C12 3.5 14.5 8 14.5 8 C14.5 8 12 12.5 8 12.5 C4 12.5 1.5 8 1.5 8 Z" />
+          <circle cx="8" cy="8" r="2" />
+        </svg>
+      </button>
+
+      {/* The ✕ — "remove it". */}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Delete ${cat.name}`}
+        title="Delete this field"
+        className="month-cert__x"
+      >
+        <svg viewBox="0 0 14 14" fill="none" aria-hidden>
+          <path d="M3 3 L11 11 M11 3 L3 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The inline amount editor that replaces a row's figure while it is
+ * being typed. The same draft-then-commit discipline as the income
+ * field: a half-typed number never reaches the store.
+ *
+ * It commits on Enter, on Escape (cancels), and when the pointer
+ * leaves the row — NOT on blur, because blurring the input to
+ * reach the eye or the ✕ is a move, not a decision to finish.
+ */
+function AmountEditor({
+  value,
+  onCommit,
+  onCancel,
+}: {
+  value: number;
+  onCommit: (n: number) => void;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(value > 0 ? String(value) : '');
+  const ref = useRef<HTMLInputElement>(null);
+  const wrapRef = useRef<HTMLSpanElement>(null);
+  useEffect(() => { ref.current?.focus(); ref.current?.select(); }, []);
+
+  function commit() {
+    onCommit(clampNonNegative(draft));
+    onCancel();
+  }
+
+  useEffect(() => {
+    function onPointerDown(e: PointerEvent) {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) commit();
+    }
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => document.removeEventListener('pointerdown', onPointerDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft]);
+
+  return (
+    <span ref={wrapRef} className="block">
+      <input
+        ref={ref}
+        type="number"
+        inputMode="decimal"
+        min={0}
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            commit();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            onCancel();
+          }
+        }}
+        aria-label="Budget amount"
+        className="month-cert__amt-input"
+      />
+    </span>
   );
 }
 
 /* ── Modal item editor ────────────────────────────────────────────── */
 
-function JarEditorModal({ cat, onUpdate, onRemove, onEmpty, onClose }: {
+function JarEditorModal({ cat, onUpdate, onClose }: {
   cat: PlanCategory;
   onUpdate: (patch: Partial<PlanCategory>) => void;
-  onRemove: () => void;
-  onEmpty: () => void;
   onClose: () => void;
 }) {
-  // Zero values render as empty drafts (placeholder takes over) so
-  // the field doesn't pre-place "0" when the user means "not set".
-  // Empty still commits as 0 via clampNonNegative in the change path.
+  // The budget is a LOCAL DRAFT until Save.
   //
-  // Edit flow is budget-only: planned is read-only here (set when the
-  // item is created or implicitly bumped by ticking it in the card
-  // total checker on /plan/month). Keeps the modal surface small and
-  // matches the create flow.
+  // It used to write straight through to the store on every
+  // keystroke, which made "Discard" a lie: the moment you typed,
+  // the figure was already saved, so discarding it only meant
+  // writing the old number back. Now nothing reaches the store
+  // until Save — Discard simply closes, and the sheet behind is
+  // exactly as it was.
+  //
+  // Zero renders as an empty draft (the placeholder takes over) so
+  // the field doesn't pre-place "0" when the user means "not set".
   const [budgetText, setBudgetText] = useState(cat.budget > 0 ? String(cat.budget) : '');
-  // Re-seed drafts when the modal opens for a different item.
+  // Re-seed the draft when the modal opens for a different item.
   useEffect(() => {
     setBudgetText(cat.budget > 0 ? String(cat.budget) : '');
   }, [cat.id]);
 
-  const budget = Number(cat.budget) || 0;
-  // Mini-preview mirrors the card: the icon tile is a solid colour
-  // drawn from the same random palette, no ring/disc wrapping the
-  // emoji.
-  const tileColor = randomToneColor(cat.id);
+  const amountRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { amountRef.current?.focus(); amountRef.current?.select(); }, []);
+
+  function save() {
+    onUpdate({ budget: clampNonNegative(budgetText) });
+    onClose();
+  }
 
   return createPortal(
     <div
@@ -650,124 +635,58 @@ function JarEditorModal({ cat, onUpdate, onRemove, onEmpty, onClose }: {
           animation: 'backdrop-fade-in 180ms ease-out both',
         }}
       />
-      <div
-        className="relative rounded-card w-[480px] max-w-full shadow-modal"
-        style={{
-          background: 'var(--surface)',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-modal), var(--card-inset)',
-          padding: '28px',
-          animation: 'modal-pop-in 180ms ease-out both',
-        }}
-      >
-        {/* Close button — top right, always present. */}
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className="absolute top-3 right-3 w-8 h-8 rounded-full inline-flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        >
-          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-            <path d="M2 2 L12 12 M12 2 L2 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </button>
-
-        <div className="flex items-start justify-between gap-3 mb-2 pr-8">
-          <div>
-            <h3 id="item-editor-title" className="heading h3-modal m-0 flex items-center gap-2">
-              <CategoryGlyph name={cat.emoji} className="w-6 h-6 text-primary" />
-              {cat.name}
-            </h3>
-            <div className="text-muted t-12 mt-1">Set the budget.</div>
-          </div>
-          <span
-            className="t-11 font-bold uppercase tracking-narrow px-2.5 py-1 rounded-pill whitespace-nowrap flex items-center gap-1.5"
-            style={{
-              background: 'var(--surface-2)',
-              color: 'var(--ink)',
-              border: '1px solid var(--border)',
-            }}
-          >
-            <span aria-hidden className="w-1.5 h-1.5 rounded-full" style={{ background: tileColor }} />
-            {budget > 0 ? 'Budget set' : 'No budget'}
-          </span>
+      {/* The editor is a FRAGMENT OF THE SHEET, not a separate card:
+          same paper, same type scale, one field. */}
+      <div className="month-cert__editor">
+        {/* The head — the field's name, and nothing else. */}
+        <div className="month-cert__editor-head">
+          <h3 id="item-editor-title" className="month-cert__editor-name">
+            {cat.name}
+          </h3>
         </div>
 
-        {/* Mini-preview — mirrors the card in the grid. Same flat
-            transparent icon-tile + body layout. The emoji floats
-            directly on the card so the preview matches what the user
-            sees on the grid card. */}
-        <div className="my-3 flex justify-center">
-          <div
-            className="w-full max-w-[300px] min-h-[88px] rounded-card border px-4 py-3 flex items-center gap-3"
-            style={{
-              background: 'var(--surface-2)',
-              borderColor: 'var(--border)',
-              boxShadow: 'var(--shadow-planner-card)',
-            }}
-          >
-            <span
-              aria-hidden
-              className="w-12 h-12 shrink-0 inline-flex items-center justify-center bg-transparent"
-            >
-              <CategoryGlyph name={cat.emoji} className="w-7 h-7 text-primary" />
-            </span>
-            <div className="flex flex-col gap-1 min-w-0 flex-1">
-              <div
-                className="t-13 font-semibold text-ink leading-snug truncate"
-                title={cat.name}
-              >
-                {cat.name}
-              </div>
-              <div className="flex items-baseline gap-1 min-w-0">
-                <span className="label-sm shrink-0">
-                  Budget
-                </span>
-                <span className="font-bold t-15 text-ink tabular leading-none whitespace-nowrap truncate">
-                  {budget > 0 ? fmtBDT(budget) : '—'}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Budget field only. Planned is no longer edited here — it's
-            set at create time (0) and updated elsewhere; the card's
-            title-and-budget body reflects that. */}
-        <div className="grid grid-cols-1 gap-3">
-          <Field label="Budget">
-            <Input
+        {/* The budget — the one thing this editor edits. */}
+        <div className="month-cert__editor-field">
+          <label className="month-cert__rule-k" htmlFor="month-cert-editor-amount">
+            Budget
+          </label>
+          <div className="month-cert__editor-amountbox">
+            <span className="month-cert__editor-cur" aria-hidden>৳</span>
+            <input
+              id="month-cert-editor-amount"
+              ref={amountRef}
               type="number"
               inputMode="decimal"
               min={0}
               value={budgetText}
               placeholder="0"
-              onChange={e => {
-                const raw = e.target.value;
-                setBudgetText(raw);
-                const n = clampNonNegative(raw);
-                if (raw !== '' && raw !== '-') onUpdate({ budget: n });
-                else if (raw === '') onUpdate({ budget: 0 });
+              aria-label="Budget amount"
+              className="month-cert__editor-input"
+              onChange={e => setBudgetText(e.target.value)}
+              onKeyDown={e => {
+                if (e.key === 'Enter') { e.preventDefault(); save(); }
               }}
             />
-          </Field>
+          </div>
         </div>
 
-        {/* Primary action row — only the safe actions. */}
-        <div className="flex justify-end gap-2 mt-5">
-          <Button variant="outlined-ghost" onClick={onEmpty}>Clear budget</Button>
-          <Button variant="outlined-primary" onClick={onClose}>Save</Button>
-        </div>
-
-        {/* Danger zone — visually separated so users don't hit Remove by accident. */}
-        <div
-          className="mt-4 pt-3 flex justify-between items-center t-12"
-          style={{
-            borderTop: '1px dashed var(--border)',
-          }}
-        >
-          <span className="text-muted">Done with this item?</span>
-          <Button variant="ghost" className="text-danger hover:text-danger" onClick={onRemove}>Remove item</Button>
+        {/* The foot — Discard and Save, side by side. Discard throws
+            the draft away and closes; Save keeps it and closes. */}
+        <div className="month-cert__editor-foot">
+          <button
+            type="button"
+            onClick={onClose}
+            className="month-cert__editor-act"
+          >
+            Discard
+          </button>
+          <button
+            type="button"
+            onClick={save}
+            className="month-cert__editor-act month-cert__editor-act--primary"
+          >
+            Save
+          </button>
         </div>
       </div>
     </div>,

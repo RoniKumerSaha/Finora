@@ -60,7 +60,12 @@ export function PlanScreen() {
   const thisMonth = plans.monthKey();
   const thisMonthPlan = plans.getMonthPlan(state, thisMonth);
   const monthItems = thisMonthPlan?.categories ?? [];
-  const monthBudget = monthItems.reduce(
+  // A set-aside row stays in the plan but stops counting. The hub's
+  // "Budgeted" tally is the month's TOTAL, so it must skip those
+  // rows too — otherwise the hub and the ledger would disagree
+  // about the same number.
+  const monthCounted = monthItems.filter(c => !c.aside);
+  const monthBudget = monthCounted.reduce(
     (s, c) => s + (Number(c.budget) || 0), 0,
   );
 
@@ -144,10 +149,10 @@ export function PlanScreen() {
           tone="accent"
           empty={monthItems.length === 0 ? 'Nothing planned yet' : undefined}
           tallyLabel="Budgeted"
-          tallyValue={monthItems.length > 0 ? fmtBDT(monthBudget) : '—'}
-          hideTally={monthItems.length === 1}
+          tallyValue={monthCounted.length > 0 ? fmtBDT(monthBudget) : '—'}
+          hideTally={monthCounted.length === 1}
         >
-          {monthItems.map(cat => (
+          {monthCounted.map(cat => (
             <div className="plan-paper__line" key={cat.id}>
               <span className="plan-paper__k">
                 {cat.emoji ? `${cat.emoji} ` : ''}{cat.name}

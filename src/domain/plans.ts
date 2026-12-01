@@ -129,6 +129,23 @@ export function removeMonthCategory(state: State, key: string, id: string): Stat
 }
 
 /**
+ * Set or clear the "aside" flag on a category — the eye's state.
+ *
+ * An aside category stays in the plan (the user still sees it, can
+ * still edit it) but stops counting toward the month's Total. It is
+ * the reversible half of the row's two verbs: the eye says "keep it,
+ * don't count it", the ✕ says "drop it".
+ */
+export function setMonthCategoryAside(
+  state: State,
+  key: string,
+  id: string,
+  aside: boolean,
+): State {
+  return updateMonthCategory(state, key, id, { aside });
+}
+
+/**
  * Batch-set the budget on every PlanCategory whose id appears in `ids`.
  * Categories not in the list are left untouched. Used by the
  * "batch update budget" affordance on /plan/month — a single store
@@ -477,8 +494,66 @@ export function summariseMonthPlan(plan: MonthPlan): MonthSummary {
   };
 }
 
-export interface EventSummary {
-  budget: number;
+/**
+ * The Month Ledger's arithmetic — the source of truth behind the
+ * certificate sheet on /plan/month.
+ *
+ * Deliberately a SEPARATE function from `summariseMonthPlan`, which
+ * is a published data contract (test/unit/data/fixtures.contract.spec.ts
+ * asserts its output against test/data/plans.json). That one sums the
+ * `planned` field; this one sums `budget` — the number the user
+ * actually typed and the number the ledger rows show — and honours
+ * the aside flag.
+ */
+export interface MonthLedgerSummary {
+  /** Income the user entered for the month. */
+  income: number;
+  /** Sum of `budget` across rows that are NOT set aside. */
+  counted: number;
+  /** Sum of `budget` across rows that ARE set aside. */
+  aside: number;
+  /** What the income leaves behind after the counted cost. Always ≥ 0. */
+  saved: number;
+  /** How far the counted cost runs past the income. Always ≥ 0; 0 unless `deficit`. */
+  shortfall: number;
+  /** True iff the counted cost exceeds the income. */
+  deficit: boolean;
+  /** Total rows, and how many of them count toward the Total. */
+  count: number;
+  countedCount: number;
+}
+
+export function summariseMonthLedger(plan: MonthPlan): MonthLedgerSummary {
+  const income = Number(plan.plannedIncome) || 0;
+  let counted = 0;
+  let aside = 0;
+  let countedCount = 0;
+  for (const c of plan.categories) {
+    const budget = Number(c.budget) || 0;
+    if (c.aside) {
+      aside += budget;
+    } else {
+      counted += budget;
+      countedCount++;
+    }
+  }
+  // Same clamp semantics as `summariseMonthPlan`: a month that costs
+  // more than it earns has no saving — it has a shortfall.
+  const saved = Math.max(0, income - counted);
+  const shortfall = Math.max(0, counted - income);
+  return {
+    income,
+    counted,
+    aside,
+    saved,
+    shortfall,
+    deficit: shortfall > 0,
+    count: plan.categories.length,
+    countedCount,
+  };
+}
+
+export interface EventSummary {  budget: number;
   planned: number;
   paidSoFar: number;
   remaining: number;
