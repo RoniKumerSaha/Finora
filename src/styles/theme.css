@@ -21,7 +21,57 @@
  * --tracking-narrow, --tracking-wide, --tracking-tight). The
  * --font-heading / --font-body / --font-numeric names are kept as
  * aliases of --font-sans so existing rules keep working.
+ *
+ * 2026-12-01 receipt face: a THIRD family — --font-receipt, Cutive
+ * Mono — was added for the document surfaces only: the month plan,
+ * the event plan, and the invest / loan / debt cards. Cutive Mono is
+ * the condensed thermal-till mono — thin strokes and narrow glyphs,
+ * the way a receipt printed by a cash register reads. Everything else
+ * in the app keeps its existing face.
  */
+
+/* ---- Cutive Mono — the receipt face ------------------------------
+
+   Self-hosted from public/fonts/ rather than linked from a CDN, so
+   the documents look the same offline and in a deployed build with
+   no third-party request.
+
+   Cutive Mono is the CONDENSED THERMAL-TILL face: a narrow mono
+   with thin strokes, the way a receipt printed by a till reads. It
+   is the most paper-like of the candidates and the narrowest, which
+   suits a ledger — more figures per line, and the columns sit
+   closer together the way a real register does.
+
+   The unicode-range stops at the Latin block on purpose. Cutive Mono
+   has NO Bengali, so it must not be asked for the ৳ — the sign is
+   drawn by the Bengali face that follows it in the stack (see
+   --font-receipt below), the same arrangement the rest of the app
+   already uses for the taka sign.
+
+   ONE WEIGHT ONLY. Cutive Mono ships as a single 400 weight, so
+   every `font-weight: 700` on a document is a SYNTHESISED bold —
+   the browser smears the thin strokes sideways rather than swapping
+   in an inked bold.
+
+   That smearing is why the figures on the documents are set in a
+   WEIGHTED-INK style rather than a hairline one, and why the
+   document family sets its own weights below rather than leaning on
+   the app's 600/700. A synthesis is much less visible when the
+   stroke it thickens is already substantial. The alternative — a
+   face with a true bold — was rejected in the face comparison
+   because Cutive's narrowness is what makes it read as a till
+   roll. */
+@font-face {
+  font-family: 'Cutive Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/cutive-mono-400.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 
 @import "tailwindcss";
 
@@ -67,40 +117,45 @@
   --color-divider: var(--divider);
 
   /* ---- Type families --------------------------------------------
-     Three families, and only three:
+     Three faces, and only three:
        --font-app   the APPLICATION FACE — every screen, row, label,
-                    button and document surface (certificates,
-                    receipts, ledger sheets, plan paper). This is the
-                    monospaced instrument face, chosen on 2026-11-27
-                    to match the investment certificate, which is the
-                    app's most "official" document and the one the
-                    whole document family grew out of.
+                    button and form. The monospaced instrument face,
+                    chosen on 2026-11-27 to match the investment
+                    certificate, which is the app's most "official"
+                    document and the one the whole document family
+                    grew out of.
+       --font-receipt the RECEIPT FACE — Cutive Mono, the condensed
+                    thermal-till mono. It draws the DOCUMENTS ONLY:
+                    the month plan, the event plan, and the invest /
+                    loan / debt cards (actual and planned alike).
+                    Added 2026-12-01 — the documents are the part of
+                    the app that should look PRINTED, and a screen
+                    mono does not look printed, a narrow thin-stroked
+                    till roll does.
+
+                    It was tried across the WHOLE app first, and that
+                    was wrong: a receipt face on a settings screen
+                    reads as a mistake rather than as a document. The
+                    face is the point precisely because it is rare.
+
+                    The transaction book was tried here too and put
+                    back — a scrollable list of everyday rows is not
+                    a document, and reading every transaction in a
+                    till mono made the ordinary ones look like
+                    printouts. The certificates earn the face; the
+                    book does not.
        --font-nav   the navigation chrome — the sidebar, the mobile
                     topbar and the drawer. SANS, deliberately, so the
                     menu reads as the app's furniture and the
-                    documents read as its content.
-       --font-sans  the plain sans, kept for the nav and for the few
-                    places that genuinely want a proportional face.
-       --font-mono  the monospace stack itself, kept as the alias
-                    for --font-app so existing `.mono` rules and any
-                    inline reference keep working.
-
-     The document family was sans from 2026-11-27 until later the
-     same day. That switch was made for a reason — mono at these
-     sizes read as typewritten, and the engraved figures sat WIDER
-     than the sans UI beside them — but the investment certificate
-     showed that the monospaced instrument is the stronger idea,
-     and that the document family should follow it rather than the
-     other way round. So the monospace face is now the app's face.
-
-     The nav keeps its sans because a menu is not a document. It is
-     chrome — the frame around the content — and the frame should
-     not compete with what it frames.
+                    content reads as its content.
 
      --font-heading / --font-body / --font-numeric are aliases for
-     --font-app, kept so existing rules keep working. Numeric values
-     get tabular-nums via the .tabular utility where alignment
-     matters.
+     --font-app. Numeric values get tabular-nums via the .tabular
+     utility where alignment matters.
+
+     --font-sans is the plain sans the nav draws from, and
+     --font-mono the system mono stack, which --font-app draws from
+     and which the `.mono` utility still names directly.
 
      The TAKA SIGN. Every price in this app is prefixed with ৳
      (U+09F3). Segoe UI does have that glyph, but only a NARROW
@@ -117,7 +172,24 @@
   --font-sans: "Nirmala UI", "Noto Sans Bengali", -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
   --font-mono: "Nirmala UI", "Noto Sans Bengali", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* The application face — the monospaced instrument. */
+  /* The RECEIPT face — Cutive Mono, the condensed thermal-till
+     mono. It draws the DOCUMENTS: the month plan, the event plan,
+     and the invest / loan / debt cards.
+
+     The Bengali faces come FIRST here for the same reason they do
+     in --font-app: Cutive Mono has no ৳, and the sign must be drawn
+     at full size and full weight by a face that can draw it. Cutive
+     Mono is a Latin-only face, so it claims only the Latin, the
+     digits and the punctuation, and the sign falls through to
+     Nirmala UI — which is exactly the arrangement the rest of the
+     app already uses.
+
+     The fallback is the system mono, so a document still reads as
+     a document if the webfont never arrives. */
+  --font-receipt: "Cutive Mono", "Nirmala UI", "Noto Sans Bengali", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* The application face — the monospaced instrument. Every screen,
+     row, label, button and form wears it. */
   --font-app: var(--font-mono);
   /* The navigation chrome stays sans. */
   --font-nav: var(--font-sans);
@@ -144,6 +216,34 @@
   --text-18: 16px;
   --text-22: 18px;
   --text-30: 24px;
+
+  /* ---- Receipt scale ---------------------------------------------
+     A SECOND size scale, one step larger than the app's, used by the
+     four document families only: the month plan, the event plan, and
+     the invest / loan / debt cards.
+
+     The documents need it. Cutive Mono is a CONDENSED face — its
+     glyphs are narrow, so at the app's sizes a document reads smaller
+     than the surrounding screens even though the type is the same
+     nominal size. The names came out looking like footnotes and the
+     figures thin. Stepping the documents up one notch puts them
+     level with the rest of the app by eye rather than by number.
+
+     Same eight steps, each one step larger than its --text-
+     counterpart, so the RATIO between a document's name and its
+     micro-label is identical to the ratio everywhere else. The
+     documents do not change character when they change size.
+
+     Only the document rules read these. Everything else stays on
+     --text-*, so the ordinary screens are untouched. */
+  --r-10: 11px;
+  --r-11: 12px;
+  --r-12: 13px;
+  --r-13: 14px;
+  --r-15: 15px;
+  --r-18: 17px;
+  --r-22: 20px;
+  --r-30: 27px;
 
   /* ---- Tracking scale -------------------------------------------
      Four values cover every tracked run in the app:

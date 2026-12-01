@@ -85,20 +85,25 @@ input::placeholder, textarea::placeholder {
    ============================================================
    One family for the whole app:
      --font-app   the monospaced instrument — every screen, row,
-                  label, button AND every document surface:
-                  certificates, receipts, ledger sheets, plan paper.
-                  The documents are told apart by their PAPER
+                  label, button and form.
+     --font-receipt the RECEIPT FACE — Cutive Mono, the condensed
+                  thermal-till mono. It draws the DOCUMENTS ONLY:
+                  the month plan, the event plan, and the invest /
+                  loan / debt cards (actual and planned alike). The
+                  documents are told apart by their PAPER
                   (perforated edges, dashed rules, the texture of
-                  the sheet), not by their typeface — they all share
-                  the app's face.
+                  the sheet), and this face makes them read as
+                  PRINTED — which is what a till receipt looks like,
+                  and what a screen mono does not.
      --font-nav   the navigation chrome — the sidebar, the mobile
                   drawer and the mobile topbar keep their sans. A
                   menu is the frame around the content, and a frame
-                  in the same face as the documents it frames stops
+                  in the same face as the content it frames stops
                   reading as a frame.
-     --font-sans  the plain sans, and --font-mono the monospace
-                  stack it draws from. The `.mono` utility and the
-                  PIN digits still name --font-mono directly.
+     --font-sans  the plain sans the nav draws from, and --font-mono
+                  the system mono stack --font-app draws from. The
+                  `.mono` utility and the PIN digits still name
+                  --font-mono directly.
 
    One size scale (the .t-* utilities below, backed by the --text-*
    tokens in theme.css). One label spec (.label). One heading spec
@@ -115,6 +120,36 @@ input::placeholder, textarea::placeholder {
 .t-18 { font-size: var(--text-18); }
 .t-22 { font-size: var(--text-22); }
 .t-30 { font-size: var(--text-30); }
+
+/* The RECEIPT scale — the same eight steps, one notch larger. Used
+   by the document families; see the --r-* tokens in theme.css for
+   why the documents need their own scale.
+
+   These are the explicit form. The rule below them is the implicit
+   one, which matters more: a `.t-*` class sitting INSIDE a document
+   is a document element and must take the document's size, not the
+   app's. Without that, one stray `t-13` on a badge inside a card
+   would print at 13px beside 15px names and read as a mistake.
+
+   The override is scoped by `:where()` so it costs zero specificity
+   — the `.r-*` classes below still win where both apply. */
+.r-10 { font-size: var(--r-10); }
+.r-11 { font-size: var(--r-11); }
+.r-12 { font-size: var(--r-12); }
+.r-13 { font-size: var(--r-13); }
+.r-15 { font-size: var(--r-15); }
+.r-18 { font-size: var(--r-18); }
+.r-22 { font-size: var(--r-22); }
+.r-30 { font-size: var(--r-30); }
+
+:where(.inv-cert, .debt-cert, .plan-paper, .month-cert) :where(.t-10) { font-size: var(--text-10); }
+:where(.inv-cert, .debt-cert, .plan-paper, .month-cert) :where(.t-11) { font-size: var(--text-11); }
+:where(.inv-cert, .debt-cert, .plan-paper, .month-cert) :where(.t-12) { font-size: var(--text-12); }
+:where(.inv-cert, .debt-cert, .plan-paper, .month-cert) :where(.t-13) { font-size: var(--text-13); }
+:where(.inv-cert, .debt-cert, .plan-paper, .month-cert) :where(.t-15) { font-size: var(--text-15); }
+:where(.inv-cert, .debt-cert, .plan-paper, .month-cert) :where(.t-18) { font-size: var(--text-18); }
+:where(.inv-cert, .debt-cert, .plan-paper, .month-cert) :where(.t-22) { font-size: var(--text-22); }
+:where(.inv-cert, .debt-cert, .plan-paper, .month-cert) :where(.t-30) { font-size: var(--text-30); }
 
 /* Micro-label — the single uppercase label spec. Two tiers:
    .label     section eyebrow / field caption  (11px, semibold)
@@ -136,6 +171,65 @@ input::placeholder, textarea::placeholder {
 
 /* Document family — the monospace "engraved paper" surfaces. */
 .mono { font-family: var(--font-mono); }
+
+/* The RECEIPT FACE wears the plan and card documents.
+
+   Four surfaces:
+     .month-cert   the month plan
+     .plan-paper   the event plan
+     .inv-cert     the investment card — actual AND planned
+     .debt-cert    the debt card and the loan card — actual AND
+                   planned alike (the loan projection is the same
+                   shell with a PLANNED stamp)
+
+   They are drawn in Cutive Mono, the condensed thermal-till mono.
+   Everything else in the app — the screens, the rows, the forms,
+   the navigation, the goal receipt, the activity sheet, the
+   transaction book — keeps the app's own face.
+
+   THE SCOPE IS DELIBERATE, and it was tried the other way round
+   first. Cutive Mono across the whole app was tried on 2026-12-01
+   and it read as a mistake on the ordinary screens: a settings
+   page set in a receipt face looks like a bug, not a document. The
+   face is the point precisely BECAUSE it is rare — four surfaces
+   that look printed, among screens that do not.
+
+   THE TRANSACTION BOOK was tried here too, on 2026-12-01, and put
+   back. The reasoning for it was sound — a day-headed column of
+   dated amounts with a running balance IS a ledger, the oldest
+   document shape in accounting — but the book is not a single
+   document. It is a page of an app that you scroll through, and
+   setting a whole scrollable screen in a till mono left the
+   ordinary rows (every transaction you will ever read) wearing a
+   face that reads as a printout. The certificates earn the receipt
+   face because each one IS a document. The book does not.
+
+   The reason a screen mono cannot fake it: a PRINTED look. A till
+   receipt is narrow and thin-stroked, with figures packed tight in
+   a column. Cutive Mono is exactly that, and these documents now
+   look like something that came out of a receipt printer rather
+   than something rendered by a browser.
+
+   One rule rather than a font-family line on each surface, so
+   adding a document surface later means naming it here once.
+
+   NOTE ON THE TAKA SIGN. Cutive Mono has no ৳. The sign is drawn
+   by the Bengali face that follows it in --font-receipt, so it
+   arrives at full size and full weight — the same arrangement the
+   rest of the app uses. The documents therefore mix a narrow till
+   mono with a Bengali sign, which is what a real Bangladeshi
+   receipt does anyway.
+
+   These surfaces each ALSO set `font-family` in their own block,
+   further down. That declaration is the more specific one (a
+   single class beats a group), so it would win and undo this. The
+   per-surface lines name --font-receipt to match. */
+.month-cert,
+.plan-paper,
+.inv-cert,
+.debt-cert {
+  font-family: var(--font-receipt);
+}
 
 /* The NAVIGATION CHROME keeps its sans.
 
@@ -1983,7 +2077,7 @@ main > * {
     );
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
-  font-family: var(--font-app);
+  font-family: var(--font-receipt);
 }
 
 /* The perforated edge — holes punched through to the page colour,
@@ -2043,7 +2137,7 @@ main > * {
   gap: 14px;
 }
 .inv-cert__name {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -2053,7 +2147,7 @@ main > * {
   white-space: nowrap;
 }
 .inv-cert__serial {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   color: var(--muted);
   letter-spacing: var(--tracking-wide);
   margin-top: 4px;
@@ -2085,12 +2179,12 @@ main > * {
   margin-right: 6px;
 }
 .inv-cert__seal .p {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
 }
 .inv-cert__seal .l {
-  font-size: 8.5px;
+  font-size: 9.5px;
   letter-spacing: var(--tracking-wide);
   margin-top: 3px;
 }
@@ -2111,13 +2205,13 @@ main > * {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .inv-cert__f .k {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
 }
 .inv-cert__f .v {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   margin-top: 3px;
@@ -2141,13 +2235,13 @@ main > * {
   margin-bottom: 7px;
 }
 .inv-cert__ledger-head .t {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
 }
 .inv-cert__ledger-head .n {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--muted);
@@ -2185,7 +2279,7 @@ main > * {
    railhint plays on the debt certificate: the figures on the line
    above, the meaning on the line below. */
 .inv-cert__ledger-note {
-  font-size: var(--text-11);
+  font-size: var(--r-11);
   color: var(--muted);
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
@@ -2206,14 +2300,14 @@ main > * {
 }
 .inv-cert__dline:last-child { border-bottom: 0; }
 .inv-cert__dk {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
   white-space: nowrap;
 }
 .inv-cert__dd {
-  font-size: var(--text-12);
+  font-size: var(--r-12);
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   overflow: hidden;
@@ -2221,7 +2315,7 @@ main > * {
   white-space: nowrap;
 }
 .inv-cert__da {
-  font-size: var(--text-12);
+  font-size: var(--r-12);
   font-weight: 700;
   color: var(--tone);
   font-variant-numeric: tabular-nums;
@@ -2245,7 +2339,7 @@ main > * {
   padding: 7px 10px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: 0.06em;
   color: var(--muted);
 }
@@ -2273,14 +2367,14 @@ main > * {
 }
 .inv-cert__v { min-width: 0; }
 .inv-cert__v .k {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
   line-height: 1.45;
 }
 .inv-cert__v .n {
-  font-size: var(--text-22);
+  font-size: var(--r-22);
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
   margin-top: 3px;
@@ -2294,7 +2388,7 @@ main > * {
   text-overflow: ellipsis;
 }
 .inv-cert__v--now .n { color: var(--tone); }
-.inv-cert__v--mat .n { font-size: var(--text-15); color: var(--ink); }
+.inv-cert__v--mat .n { font-size: var(--r-15); color: var(--ink); }
 
 /* The caveat — the small condition attached to a figure. "if every
    installment is paid", "compounded to today", "principal + interest".
@@ -2304,7 +2398,7 @@ main > * {
    beneath the figure it conditions, at a size that says "footnote to
    this number", not "a second set of numbers". */
 .inv-cert__v .c {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   line-height: 1.45;
   color: var(--muted);
   margin-top: 3px;
@@ -2321,13 +2415,13 @@ main > * {
   color: var(--primary);
 }
 .inv-cert__grow .gk {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
 }
 .inv-cert__grow .gn {
-  font-size: var(--text-12);
+  font-size: var(--r-12);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -2353,7 +2447,7 @@ main > * {
     border-top: 1px dashed var(--divider);
   }
   .inv-cert__grow .gk { order: 1; }
-  .inv-cert__grow .gn { order: 2; font-size: var(--text-13); }
+  .inv-cert__grow .gn { order: 2; font-size: var(--r-13); }
 }
 
 /* ============================================================
@@ -2481,7 +2575,7 @@ main > * {
 }
 .inv-cert__fields--stack .inv-cert__f .v {
   margin-top: 0;
-  font-size: var(--text-15);
+  font-size: var(--r-15);
 }
 
 /* The summary's footer. The card lives in the narrow sidebar column,
@@ -2508,13 +2602,13 @@ main > * {
 }
 .inv-cert--summary .inv-cert__grow .gn {
   order: 2;
-  font-size: var(--text-13);
+  font-size: var(--r-13);
 }
 .inv-cert--summary .inv-cert__v--now .n {
-  font-size: var(--text-18);
+  font-size: var(--r-18);
 }
 .inv-cert--summary .inv-cert__v--mat .n {
-  font-size: var(--text-18);
+  font-size: var(--r-18);
 }
 
 /* The summary's explanatory note — the same footnote slot the goal
@@ -2523,7 +2617,7 @@ main > * {
   margin-top: 12px;
   padding-top: 11px;
   border-top: 1px dashed var(--divider);
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   line-height: 1.65;
   color: var(--muted);
 }
@@ -2581,7 +2675,7 @@ main > * {
 /* The lead — the one sentence that says what to do. */
 .inv-cert__lead {
   margin-top: 12px;
-  font-size: var(--text-13);
+  font-size: var(--r-13);
   line-height: 1.6;
   color: var(--muted);
   max-width: 68ch;
@@ -2623,7 +2717,7 @@ main > * {
    receipt's stamp so both documents speak the same language. */
 .inv-cert__stamp {
   flex: none;
-  font-size: var(--text-11);
+  font-size: var(--r-11);
   font-weight: 700;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -2702,7 +2796,7 @@ main > * {
     );
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
-  font-family: var(--font-app);
+  font-family: var(--font-receipt);
 }
 
 /* The PLAIN paper — the same neutral sheet the goal receipt and the
@@ -2753,7 +2847,7 @@ main > * {
   gap: 14px;
 }
 .debt-cert__name {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -2763,7 +2857,7 @@ main > * {
   white-space: nowrap;
 }
 .debt-cert__serial {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   color: var(--muted);
   letter-spacing: var(--tracking-wide);
   margin-top: 4px;
@@ -2777,7 +2871,7 @@ main > * {
    that must be readable before any number is. */
 .debt-cert__stamp {
   flex: none;
-  font-size: var(--text-11);
+  font-size: var(--r-11);
   font-weight: 700;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -2819,12 +2913,12 @@ main > * {
   margin-right: 6px;
 }
 .debt-cert__seal .p {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
 }
 .debt-cert__seal .l {
-  font-size: 8.5px;
+  font-size: 9.5px;
   letter-spacing: var(--tracking-wide);
   margin-top: 3px;
 }
@@ -2845,13 +2939,13 @@ main > * {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .debt-cert__f .k {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
 }
 .debt-cert__f .v {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   margin-top: 3px;
@@ -2891,7 +2985,7 @@ main > * {
   box-shadow: 0 0 0 1px var(--tone, var(--primary));
 }
 .debt-cert__railhint {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   color: var(--muted);
   margin-top: 6px;
   letter-spacing: 0.05em;
@@ -2907,20 +3001,20 @@ main > * {
   margin-top: 14px;
 }
 .debt-cert__v .k {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
 }
 .debt-cert__v .n {
-  font-size: var(--text-22);
+  font-size: var(--r-22);
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
   margin-top: 3px;
   font-variant-numeric: tabular-nums;
 }
 .debt-cert__v--now .n { color: var(--tone); }
-.debt-cert__v--mat .n { font-size: var(--text-15); color: var(--ink); }
+.debt-cert__v--mat .n { font-size: var(--r-15); color: var(--ink); }
 
 /* The FLAT row — the amount and the counterparty as ONE pair.
 
@@ -2990,7 +3084,7 @@ main > * {
    long one, so it is allowed to shrink to two lines rather than
    pushing the amount out of the row. */
 .debt-cert__vals--flat .debt-cert__v--mat .n {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 600;
   color: var(--ink);
   line-height: 1.3;
@@ -3016,7 +3110,7 @@ main > * {
   margin-top: 12px;
   padding-top: 11px;
   border-top: 1px dashed var(--divider);
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   line-height: 1.65;
   color: var(--muted);
 }
@@ -3052,7 +3146,7 @@ main > * {
   padding: 7px 10px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: 0.06em;
   color: var(--muted);
 }
@@ -3113,13 +3207,13 @@ main > * {
   gap: 4px 12px;
 }
 .debt-cert__line .k {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
 }
 .debt-cert__line .v {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -3132,7 +3226,7 @@ main > * {
    so the label and the figure can share the row above it. */
 .debt-cert__cap {
   grid-column: 1 / -1;
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -3157,11 +3251,11 @@ main > * {
   border-top: 1px dashed var(--divider);
 }
 .debt-cert--statement .debt-cert__v--wide .n {
-  font-size: var(--text-13);
+  font-size: var(--r-13);
   color: var(--ink);
 }
-.debt-cert--statement .debt-cert__v--now .n { font-size: var(--text-18); }
-.debt-cert--statement .debt-cert__v--mat .n { font-size: var(--text-18); }
+.debt-cert--statement .debt-cert__v--now .n { font-size: var(--r-18); }
+.debt-cert--statement .debt-cert__v--mat .n { font-size: var(--r-18); }
 
 /* ============================================================
    THE INVESTMENT TYPE PICKER (.typepick / .typeopt)
@@ -4383,7 +4477,7 @@ main > * {
     linear-gradient(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.18));
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card);
-  font-family: var(--font-app);
+  font-family: var(--font-receipt);
   /* The sheet lifts off the desk when the pointer reaches for it. */
   transition:
     transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1),
@@ -4635,7 +4729,7 @@ main > * {
   gap: 14px;
 }
 .plan-paper__name {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   line-height: 1.25;
@@ -4644,7 +4738,7 @@ main > * {
   white-space: nowrap;
 }
 .plan-paper__serial {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   color: var(--muted);
   letter-spacing: var(--tracking-wide);
   margin-top: 4px;
@@ -4675,7 +4769,7 @@ main > * {
   min-width: 0;
 }
 .plan-paper__k {
-  font-size: var(--text-12);
+  font-size: var(--r-12);
   color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4684,13 +4778,13 @@ main > * {
 }
 /* A line's own caption — "12% · 36mo", a date, a term. */
 .plan-paper__sub {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   color: var(--muted);
   margin-left: 6px;
   white-space: nowrap;
 }
 .plan-paper__v {
-  font-size: var(--text-13);
+  font-size: var(--r-13);
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -4724,13 +4818,13 @@ main > * {
    takes over, so the lines carry their own breathing room. */
 .plan-paper__lines { padding-bottom: 14px; }
 .plan-paper__tally .k {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
 }
 .plan-paper__tally .v {
-  font-size: var(--text-18);
+  font-size: var(--r-18);
   font-weight: 800;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -4744,7 +4838,7 @@ main > * {
 /* An empty planner still shows its sheet — the user needs to see
    the planner EXISTS. Only the figures collapse to a dash. */
 .plan-paper__empty {
-  font-size: var(--text-12);
+  font-size: var(--r-12);
   color: var(--muted);
   padding: 2px 0 14px;
 }
@@ -4781,14 +4875,22 @@ main > * {
   position: relative;
   overflow: hidden;
   border-radius: 6px;
-  padding: 20px 22px 24px;
-  background: var(--surface-3);
-  background-image:
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 46%),
-    linear-gradient(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.18));
+  padding: 22px 24px 24px;
+  /* The same paper the certificates are printed on: a soft tone
+     wash that lifts toward the top edge, so the sheet reads as a
+     sheet of paper rather than a flat panel. The old flat
+     `--surface-3` had no light in it at all, and the whole thing
+     looked like a dark rectangle with a hole punched in it. */
+  background:
+    linear-gradient(
+      168deg,
+      color-mix(in srgb, var(--primary) 5%, #1E2A24) 0%,
+      color-mix(in srgb, var(--primary) 2%, #222E28) 48%,
+      #1A241F 100%
+    );
   border: 1px solid var(--border);
   box-shadow: var(--shadow-card), var(--card-inset);
-  font-family: var(--font-app);
+  font-family: var(--font-receipt);
 }
 
 /* The perforated tear — the same band the certificates and the
@@ -4816,9 +4918,21 @@ main > * {
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
+  /* The head's own rule. Without it the head floated in the top
+     of the sheet and the ledger began in the same visual space,
+     so the sheet had no "top" — nothing said where the document
+     began.
+
+     It runs the full width, unlike the rules below it, because the
+     PLANNED stamp stands at the head's right edge and a rule that
+     stopped short of the stamp would cut it in half. The stamp is
+     the one thing on the sheet that is allowed to sit outside the
+     money edge. */
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
 .month-cert__name {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -4828,7 +4942,7 @@ main > * {
   white-space: nowrap;
 }
 .month-cert__serial {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   color: var(--muted);
   letter-spacing: var(--tracking-wide);
   margin-top: 4px;
@@ -4854,54 +4968,64 @@ main > * {
 .month-cert__row {
   position: relative;
   display: grid;
-  grid-template-columns: 26px minmax(0, 1fr) auto;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
   gap: 0 12px;
-  align-items: baseline;
-  padding: 11px 0;
-  border-bottom: 1px solid var(--border-2);
+  align-items: center;
+  padding: 9px 0;
   transition: background 150ms ease;
 }
+/* The rule under the row stops where the figures stop. A rule that
+   ran past the number it belongs to drew a line to nowhere and gave
+   the sheet two right edges — one for the lines, one for the money.
+
+   It is a PSEUDO-ELEMENT rather than a border because the row's own
+   background must still reach the sheet's edge when the pointer is
+   over it: a margin-right would have cut the highlight short too. */
+.month-cert__row::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 56px;
+  bottom: 0;
+  height: 1px;
+  background: var(--border-2);
+}
+.month-cert__row:last-child::after { display: none; }
 .month-cert__row:last-child { border-bottom: 0; }
 @media (hover: hover) {
   .month-cert__row:hover { background: rgba(255, 255, 255, 0.02); }
 }
 
-/* The circled, tilted index — the row's number, stamped by hand.
+/* The index — a POSITION, not a badge.
 
-   The circles are ALL the same ink. A row number is a position,
-   not a status: giving each one its own hue turned the column into
-   a row of traffic lights, and the yellow one nearly vanished
-   against the dark sheet. So the index takes the sheet's own
-   muted ink, and the row's tone lives where it belongs — in the
-   figure and the name. */
+   It was a 26px circle, which made it the loudest thing in the
+   row: a ring around a digit, bigger than the type it sat beside,
+   and the column of circles pulled the eye straight down the left
+   margin before it ever reached the names.
+
+   A row number on a ledger is a pencil mark in the margin. It is
+   now a bare digit in the sheet's own quiet ink, sitting on the
+   row's baseline with the name, where a ledger's line numbers
+   actually live. The row's tone still lives where it belongs — in
+   the figure and the name. */
 .month-cert__no {
   flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  color: var(--muted);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-11);
+  width: 22px;
+  color: var(--muted-2);
+  font-size: var(--r-11);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  text-align: right;
   align-self: center;
-  transform: rotate(-8deg);
-  transition: transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1), color 150ms ease, border-color 150ms ease;
+  transition: color 150ms ease;
 }
 @media (hover: hover) {
-  .month-cert__row:hover .month-cert__no {
-    transform: rotate(-9deg) scale(1.06);
-    color: var(--ink);
-    border-color: var(--muted-2);
-  }
+  .month-cert__row:hover .month-cert__no { color: var(--muted); }
 }
 
 /* The row's name — the click target that opens the item editor. */
 .month-cert__name {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   letter-spacing: 0.01em;
@@ -4910,6 +5034,13 @@ main > * {
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
+  /* A BUTTON is inline-block by default, and `overflow: hidden` does
+     not clip an inline box — so a long name used to run straight
+     under the figure and collide with the ৳. Making it a block
+     gives the ellipsis something to bite on. The name is the only
+     thing in this cell that can give way; the amount never does. */
+  display: block;
+  width: 100%;
   background: none;
   border: 0;
   padding: 0;
@@ -4924,13 +5055,23 @@ main > * {
   border-radius: 3px;
 }
 
-/* The row's sub-label — "Monthly · Housing", "set aside · not counted". */
+/* The row's sub-label — "Monthly · Housing", "set aside · not counted".
+
+   It only appears when it says something. Every row used to print
+   "COUNTED", which is the sheet's default state spelled out
+   four times over: four identical words, no information, and a
+   second line of type under every name that doubled the height of
+   the ledger for nothing.
+
+   So the quiet state says nothing at all, and the sheet speaks
+   only when a row has been set aside. */
+.month-cert__sub:empty { display: none; }
 .month-cert__sub {
-  font-size: var(--text-10);
+  font-size: var(--r-10);
   color: var(--muted);
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
-  margin-top: 3px;
+  margin-top: 2px;
 }
 
 /* The AMOUNT cell — the figure and its editor share this wrapper,
@@ -4946,7 +5087,7 @@ main > * {
 
 /* The row's AMOUNT. */
 .month-cert__amt {
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -4954,11 +5095,6 @@ main > * {
   text-align: right;
 }
 
-/* The AMOUNT that is currently being typed replaces the figure in
-   the same grid column — so it must hold the SAME right edge. The
-   row's right pad is the buttons' footprint, and the buttons step
-   aside while the editor is open, so the editor takes that space
-   back and its text lands exactly where the committed figure will. */
 /* The inline editor that replaces the amount while it is being
    typed.
 
@@ -4979,7 +5115,7 @@ main > * {
 }
 .month-cert__amt-input {
   font-family: inherit;
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -5102,7 +5238,7 @@ main > * {
 
    A set-aside row is not deleted and not struck: it stays in the
    plan and keeps its place, it just stops counting. So it loses
-   its tone (the circle goes quiet) and the amount drops to the
+   its tone (the index goes quiet) and the amount drops to the
    margin in a hollow style — "still there, not counted" rather
    than "gone". The eye stays lit because a set-aside row is the
    one you most need to be able to bring back. */
@@ -5110,7 +5246,7 @@ main > * {
 @media (hover: hover) {
   .month-cert__row--aside:hover { opacity: 1; }
 }
-.month-cert__row--aside .month-cert__no { border-color: var(--muted-2); color: var(--muted-2); }
+.month-cert__row--aside .month-cert__no { color: var(--muted-2); }
 .month-cert__row--aside .month-cert__name { color: var(--muted); }
 .month-cert__row--aside .month-cert__sub { color: var(--muted-2); }
 .month-cert__row--aside .month-cert__amt {
@@ -5132,65 +5268,92 @@ main > * {
   }
 }
 
-/* ---- The ADD FIELD row ---- */
+/* ---- The ADD FIELD row ----
+
+   It was a full dashed box with its own border, its own fill and
+   its own rounded corners — heavier than the four data rows it sat
+   under, and it read as another field rather than as the verb that
+   adds one.
+
+   Now it is a single quiet LINE, the way a ledger's next empty
+   line is a line and not a box. The ⊕ is small and sits on the
+   text's baseline; the whole line warms to the sheet's accent
+   when the pointer is over it. */
 
 .month-cert__add {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin-top: 14px;
-  padding: 11px 12px;
-  border: 1px dashed var(--border);
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--surface-2) 55%, transparent);
+  margin-top: 4px;
+  margin-right: 56px;
+  padding: 10px 2px 10px 0;
+  border: 0;
+  background: transparent;
   color: var(--muted);
   cursor: pointer;
-  width: 100%;
-  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
+  width: calc(100% - 56px);
+  transition: color 150ms ease;
   text-align: left;
   font-family: inherit;
 }
-.month-cert__add:hover {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 8%, var(--surface-2));
+/* The dashed rule above the Add Field line, drawn as a
+   pseudo-element so it can stop at the money edge without
+   shortening the button's own hit area. The button already gives
+   back 56px on its right, so the rule lands on the same edge as
+   the figures. */
+.month-cert__add::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  border-top: 1px dashed var(--divider);
 }
+.month-cert__add:hover { color: var(--primary); }
 .month-cert__add:focus-visible {
   outline: none;
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+  border-radius: 4px;
 }
 .month-cert__add-plus {
   flex: none;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 2px solid currentColor;
+  width: 18px;
+  height: 18px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* The mark sits on the FIRST LINE's baseline, not centred on the
+     two-line block — centred, it floated between the label and its
+     caption and read as a separate object. */
+  align-self: flex-start;
+  margin-top: 1px;
+  opacity: 0.8;
 }
 .month-cert__add-plus svg {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
   fill: none;
   stroke: currentColor;
   stroke-width: 2.2;
   stroke-linecap: round;
 }
-.month-cert__add-t { font-size: var(--text-13); font-weight: 600; }
-.month-cert__add-s { font-size: var(--text-11); color: var(--muted); margin-top: 2px; }
+.month-cert__add-t { font-size: var(--r-13); font-weight: 600; }
+.month-cert__add-s { font-size: var(--r-11); color: var(--muted-2); }
 
-/* The OPEN state — the same dashed row, but now holding two text
-   inputs instead of the "Add Field" label: the name on the left,
-   the amount on the right. The dashed border stays — it is what
+/* The OPEN state — the same line, but now holding two text inputs
+   instead of the "Add Field" label: the name on the left, the
+   amount on the right. The dashed rule above stays — it is what
    marks this row as "not a field yet" — and only its colour warms
    up to say "you are typing here". */
 .month-cert__add--open {
-  border-color: color-mix(in srgb, var(--primary) 55%, var(--border));
-  background: color-mix(in srgb, var(--primary) 6%, var(--surface-2));
+  color: var(--primary);
   cursor: text;
 }
-.month-cert__add--open .month-cert__add-plus { color: var(--primary); }
+.month-cert__add--open::before {
+  border-top-color: color-mix(in srgb, var(--primary) 55%, var(--divider));
+}
+.month-cert__add--open .month-cert__add-plus { color: var(--primary); opacity: 1; }
 .month-cert__add-input {
   flex: 1;
   min-width: 0;
@@ -5198,7 +5361,7 @@ main > * {
   border: 0;
   outline: none;
   font-family: inherit;
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   letter-spacing: 0.01em;
@@ -5218,7 +5381,7 @@ main > * {
   border: 0;
   outline: none;
   font-family: inherit;
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -5232,7 +5395,7 @@ main > * {
 .month-cert__add-sep {
   flex: none;
   color: var(--muted-2);
-  font-size: var(--text-13);
+  font-size: var(--r-13);
   padding: 0 6px;
 }
 
@@ -5297,7 +5460,11 @@ main > * {
   stroke-linecap: round;
 }
 
-/* ---- The TOTAL rule ---- */
+/* ---- The TOTAL rule ----
+
+   The Total is the sum of the rows above it, so it is a quiet
+   figure with a rule above it. It is not a headline — the saving
+   below is — so it does not take the big type. */
 
 .month-cert__total {
   display: flex;
@@ -5305,18 +5472,22 @@ main > * {
   justify-content: space-between;
   gap: 16px;
   margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--divider);
+  padding-top: 13px;
+  border-top: 1px solid var(--divider);
+  /* The rule stops where the figures stop. A rule that ran past
+     the figure it belongs to drew a line to nowhere, and broke
+     the one edge the whole sheet is built on. */
+  margin-right: 56px;
 }
 .month-cert__rule-k {
-  font-size: var(--text-11);
+  font-size: var(--r-11);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   color: var(--muted);
   font-weight: 600;
 }
 .month-cert__rule-n {
-  font-size: var(--text-22);
+  font-size: var(--r-15);
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
@@ -5326,46 +5497,217 @@ main > * {
 .month-cert__rule-n--primary { color: var(--primary); }
 .month-cert__rule-n--danger { color: var(--danger); }
 
-/* ---- The INCOME field ---- */
+/* ---- The INCOME field ----
+
+   It used to be a rounded bordered box — a web form input pasted
+   onto a document. Nothing else on the sheet is a box, so it was
+   the one object on the page that did not belong to the family,
+   and it read as a form field on a receipt.
+
+   Now it is a DOCUMENT FIELD: the label on the left, the figure
+   on the same right edge as every other figure, and a hairline
+   UNDER the number to say "write here". The underline is the
+   whole affordance — no box, no fill, no rounding.
+
+   The placeholder is a dash rather than a zero, because a zero
+   income is not a fact about the month; it is the absence of one,
+   and the sheet should not claim otherwise. */
 
 .month-cert__income {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 18px;
-  padding-top: 16px;
-  border-top: 1px dashed var(--divider);
-}
-
-/* ---- The SAVING rule ---- */
-
-.month-cert__saving {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
+  margin-top: 11px;
+  padding-top: 13px;
+  border-top: 1px solid var(--divider);
+  /* The income figure sits on the SAME right edge as every other
+     figure on the sheet — the 56px the row verbs would take. */
+  margin-right: 56px;
+}
+/* ---- The INCOME field ----
+
+   It used to be a rounded bordered box — a web form input pasted
+   onto a document. Nothing else on the sheet is a box, so it was
+   the one object on the page that did not belong to the family,
+   and it read as a form field on a receipt.
+
+   Now it is a DOCUMENT FIELD: the label on the left, the figure
+   on the same right edge as every other figure, and a hairline
+   UNDER the number to say "write here". The underline is the
+   whole affordance — no box, no fill, no rounding.
+
+   The ৳ rides WITH the figure. Every other number on this sheet
+   prints it in front of the digits — the rows, the Total, the
+   saving — so the income row, which is the one number the user
+   types rather than reads, has to look the same. It sets on the
+   LABEL, the pair read as two unrelated marks.
+
+   The pair is given air so it does not read as the cramped little
+   cluster it was: the sign is separated from the digits by a
+   proper gap and sits at the same optical weight as the figures
+   it belongs to.
+
+   The placeholder is a dash rather than a zero, because a zero
+   income is not a fact about the month; it is the absence of one,
+   and the sheet should not claim otherwise. */
+
+.month-cert__incomebox {
+  position: relative;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  /* Room under the figure for the rule, air above it so the field
+     does not sit hard against the rule above, and air on the left
+     so the currency mark has somewhere to stand. */
+  padding: 3px 0 7px 2px;
+  min-width: 6ch;
+  transition: border-color 150ms ease;
+}
+.month-cert__incomebox:focus-within { color: var(--primary); }
+/* The rule under the field. It is drawn on the box, so it spans
+   exactly the width of the figure — a line under the number, not a
+   line across the sheet. */
+.month-cert__incomebox::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  border-bottom: 1px solid var(--divider);
+  transition: border-color 150ms ease;
+}
+.month-cert__incomebox:focus-within::after { border-bottom-color: var(--primary); }
+
+/* The currency mark, riding with the figure. It is set at the same
+   size as the digits — a smaller sign makes the pair read as a
+   footnote glued to a number — but in the muted ink, because it is
+   the unit, not the amount. */
+.month-cert__income-cur {
+  margin-right: 6px;
+  font-size: var(--r-13);
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: 0;
+  /* The ৳ glyph sits low in its em box; nudging it down aligns its
+     optical centre with the digits beside it. */
+  position: relative;
+  top: 1px;
+}
+
+/* The hidden twin that measures the figure. It carries the same
+   text in the same type as the input, so its width IS the width the
+   field needs.
+
+   It is taken OUT of the flow (absolute, invisible) so it can sit
+   behind the input without reserving space of its own — otherwise
+   the currency mark, the sizer and the input would each take a
+   share of the row and the figure would sit off the money edge. */
+.month-cert__income-sizer {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+  font-size: var(--r-15);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  pointer-events: none;
+}
+.month-cert__income-input {
+  position: relative;
+  font-family: inherit;
+  font-size: var(--r-15);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  /* The width is set from the MEASURED sizer in the component, so
+     the rule under the field is exactly as long as the figure it
+     carries. A fixed-width field drew a long empty line under a
+     short number, and the underline read as a rule across the
+     sheet rather than as a place to write.
+
+     `field-sizing: content` would do this natively, but it is
+     Chromium/Safari 18.4+ only, and the app ships to Firefox and
+     older Android WebViews too — so the width is measured in JS
+     and this stays a plain fixed width. */
+  width: 8ch;
+  min-width: 0;
+  max-width: 14ch;
+  background: transparent;
+  border: 0;
+  outline: none;
+  padding: 0;
+}
+.month-cert__income-input::placeholder {
+  color: var(--muted-2);
+  font-weight: 500;
+}
+
+/* ---- The SAVING block ----
+
+   The saving is what the sheet is FOR. The user came to this
+   screen to find out what is left over, so it is the last thing
+   on the sheet and it is the biggest thing on the sheet — a
+   closing block in its own tinted well, set apart from the
+   arithmetic above it.
+
+   It used to be a rule with a 22px number on it, exactly like
+   the Total, so the answer to "what do I have left" looked
+   identical in weight to the answer to "what am I spending". */
+
+.month-cert__saving {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
   margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--divider);
+  /* THE ALIGNMENT RULE.
+
+     Every other figure on the sheet sits 56px in from the content
+     edge — that is the space the row verbs occupy, so the numbers
+     never shift when the verbs fade in.
+
+     The panel's own padding (16px) plus its 1px border has to come
+     back OUT of that 56px, or the figure would land 17px short of
+     the rule everything else sits on. So the tint runs 17px past
+     the money edge — which is just the panel's own inset showing —
+     and the figure lands exactly on the shared rule. */
+  padding: 14px 16px;
+  margin-right: 39px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--primary) 22%, var(--border));
+}
+.month-cert__saving--deficit {
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--danger) 24%, var(--border));
+}
+.month-cert__saving-k {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 .month-cert__saving-n {
-  font-size: var(--text-22);
+  font-size: var(--r-30);
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
   color: var(--primary);
   white-space: nowrap;
+  line-height: 1.1;
 }
 .month-cert__saving-n--deficit { color: var(--danger); }
 
 /* An empty month still shows its sheet — the user needs to see
    the planner EXISTS. Only the figures collapse to a dash. */
 .month-cert__empty {
-  font-size: var(--text-12);
+  font-size: var(--r-12);
   color: var(--muted);
-  padding: 4px 0 2px;
+  padding: 6px 0 2px;
 }
 
 /* The popover that holds the preset templates behind Add Field. */
@@ -5406,7 +5748,7 @@ main > * {
     linear-gradient(rgba(0, 0, 0, 0.18), rgba(0, 0, 0, 0.18));
   border: 1px solid var(--border);
   box-shadow: var(--shadow-modal), var(--card-inset);
-  font-family: var(--font-app);
+  font-family: var(--font-receipt);
   animation: modal-pop-in 180ms ease-out both;
 }
 
@@ -5419,7 +5761,7 @@ main > * {
 }
 .month-cert__editor-name {
   margin: 0;
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   letter-spacing: 0.01em;
   color: var(--ink);
@@ -5459,11 +5801,11 @@ main > * {
 }
 .month-cert__editor-cur {
   color: var(--muted);
-  font-size: var(--text-13);
+  font-size: var(--r-13);
 }
 .month-cert__editor-input {
   font-family: inherit;
-  font-size: var(--text-15);
+  font-size: var(--r-15);
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
@@ -5504,7 +5846,7 @@ main > * {
   border: 1px solid var(--border);
   color: var(--muted);
   font-family: inherit;
-  font-size: var(--text-12);
+  font-size: var(--r-12);
   font-weight: 600;
   cursor: pointer;
   transition: color 150ms ease, border-color 150ms ease, background 150ms ease;

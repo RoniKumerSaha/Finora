@@ -181,9 +181,9 @@ export function MonthPlanScreen() {
                 <path d="M7 1.5 V12.5 M1.5 7 H12.5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
               </svg>
             </span>
-            <span className="min-w-0">
-              <span className="month-cert__add-t block">Add Field</span>
-              <span className="month-cert__add-s block">Type a name — one per line</span>
+            <span className="min-w-0 flex items-baseline gap-2 flex-wrap">
+              <span className="month-cert__add-t">Add Field</span>
+              <span className="month-cert__add-s">— type a name, one per line</span>
             </span>
           </button>
         )}
@@ -210,10 +210,22 @@ export function MonthPlanScreen() {
             counted cost. When the cost runs past the income the
             sheet says MONTH DEBT and shows the shortfall — the same
             `Math.max(0, …)` arithmetic the app has always used, so
-            the saving is never negative. */}
-        <div className="month-cert__saving month-cert__edge">
-          <span className="month-cert__rule-k">
-            {summary.deficit ? 'Month debt' : 'Month saving'}
+            the saving is never negative.
+
+            It is the CLIMAX of the sheet: the number the user came
+            for. It sits in its own tinted block at the foot, so it
+            reads as the answer rather than as another row of the
+            arithmetic. */}
+        <div
+          className={[
+            'month-cert__saving',
+            summary.deficit ? 'month-cert__saving--deficit' : '',
+          ].join(' ')}
+        >
+          <span className="month-cert__saving-k">
+            <span className="month-cert__rule-k">
+              {summary.deficit ? 'Month debt' : 'Month saving'}
+            </span>
           </span>
           <span className={[
             'month-cert__saving-n',
@@ -373,10 +385,61 @@ function AddFieldInput({
  * A local string draft while typing, committed on Enter or on blur,
  * and clamped at 0 — so a half-typed "8500" never lands in the
  * store as 85, and a stray "-" never becomes a negative income.
+ *
+ * It is drawn as a DOCUMENT FIELD, not a web form input: the
+ * currency sign, the figure, and a hairline UNDER them. Every
+ * other thing on the sheet is a document, and a rounded bordered
+ * box was the one object on the page that did not belong.
+ *
+ * The placeholder is a dash, not a zero. A zero income is not a
+ * fact about the month — it is the absence of one — and the sheet
+ * should not print a figure it does not have.
+ *
+ * THE FIGURE IS PRINTED, NOT TYPED. At rest the field shows the
+ * number the way every other figure on the sheet shows it —
+ * grouped, with its separators — because this is a document, and a
+ * document prints `85,000`, not `85000`. While the user is actually
+ * typing it shows the raw digits, because a separator in the
+ * middle of a number being typed is a thing to fight with.
+ *
+ * That is why the input is `type="text"`: a number input cannot
+ * show a thousands separator at all, so it could only ever print
+ * raw digits and look unlike the rest of the sheet.
  */
 function IncomeField({ value, onCommit }: { value: number; onCommit: (n: number) => void }) {
   const [draft, setDraft] = useState(value > 0 ? String(value) : '');
-  useEffect(() => { setDraft(value > 0 ? String(value) : ''); }, [value]);
+  const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (!editing) setDraft(value > 0 ? String(value) : '');
+  }, [value, editing]);
+
+  // The field is exactly as wide as the figure it holds, so the
+  // rule under it is a line under the NUMBER and not a line across
+  // the sheet.
+  //
+  // It is measured, not counted. A `ch`-based width guessed wrong:
+  // the currency sign is proportional, tabular figures are not one
+  // `ch` wide, and the result was an underline that ran past the
+  // digits it was supposed to underline.
+  //
+  // So the INPUT's own content is measured: a hidden span carries
+  // the same characters in the same type, and the field is set to
+  // that width. The span and the input share one class, so their
+  // metrics cannot drift apart.
+  const [width, setWidth] = useState<number | undefined>(undefined);
+  const sizerRef = useRef<HTMLSpanElement>(null);
+
+  // What the field SHOWS. At rest that is the printed figure with
+  // its separators; while the user types it is the raw digits.
+  const shown = editing
+    ? draft
+    : (value > 0 ? Math.round(value).toLocaleString('en-IN', { maximumFractionDigits: 0 }) : '');
+
+  useEffect(() => {
+    const el = sizerRef.current;
+    if (!el) return;
+    setWidth(el.getBoundingClientRect().width);
+  }, [shown]);
 
   function commit() {
     const n = clampNonNegative(draft);
@@ -384,26 +447,49 @@ function IncomeField({ value, onCommit }: { value: number; onCommit: (n: number)
     if (n !== value) onCommit(n);
   }
 
+  function beginEdit() {
+    // Type into the RAW digits, never into the printed figure — a
+    // cursor landing in the middle of "85,000" is a trap.
+    setDraft(value > 0 ? String(Math.round(value)) : '');
+    setEditing(true);
+  }
+
+  function endEdit() {
+    commit();
+    setEditing(false);
+  }
+
   return (
-    <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-input border border-border bg-surface-2 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/30 transition">
-      <span className="t-13 text-muted">৳</span>
+    <span className="month-cert__incomebox">
+      {/* The currency mark rides WITH the figure, not with the label.
+          It names the unit the number is in, and every other figure
+          on this sheet prints it in front of the digits — the Total,
+          the rows, the saving. The income row is the one place a
+          number is typed rather than printed, and it should read the
+          same way. */}
+      <span className="month-cert__income-cur" aria-hidden>৳</span>
+      {/* The hidden twin that does the measuring. */}
+      <span ref={sizerRef} className="month-cert__income-sizer" aria-hidden>
+        {shown || '—'}
+      </span>
       <input
-        type="number"
-        inputMode="decimal"
-        min={0}
-        value={draft}
-        onChange={e => setDraft(e.target.value)}
+        type="text"
+        inputMode="numeric"
+        value={shown}
+        onFocus={beginEdit}
+        onChange={e => setDraft(e.target.value.replace(/[^0-9]/g, ''))}
         onKeyDown={e => {
           if (e.key === 'Enter') {
             e.preventDefault();
-            commit();
+            endEdit();
             (e.target as HTMLInputElement).blur();
           }
         }}
-        onBlur={commit}
-        placeholder="0"
+        onBlur={endEdit}
+        placeholder="—"
         aria-label="Monthly income"
-        className="bg-transparent border-0 outline-none tabular w-[110px] text-right font-semibold text-ink t-13"
+        className="month-cert__income-input"
+        style={width !== undefined ? { width: `${width}px` } : undefined}
       />
     </span>
   );
@@ -456,7 +542,7 @@ function LedgerRow({
           {cat.emoji ? `${cat.emoji} ` : ''}{cat.name}
         </button>
         <div className="month-cert__sub">
-          {aside ? 'Set aside · not counted' : (cat.group ?? 'Counted')}
+          {aside ? 'Set aside · not counted' : (cat.group ?? '')}
         </div>
       </div>
 
