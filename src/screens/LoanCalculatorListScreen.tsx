@@ -34,6 +34,7 @@ import { Button } from '../components/Button';
 import { fmtBDT, fmtDate } from '../lib/format';
 import { formatDurationShort } from '../domain/duration';
 import type { CardTone } from '../lib/cardSurface';
+import { StarterCertificate } from '../components/planner/StarterCertificate';
 
 const MIDDOT = '\u00B7';
 
@@ -156,14 +157,26 @@ export function LoanCalculatorListScreen() {
         </div>
       </header>
 
+      {/* The empty state — a heading and one button, the SAME shape
+         the Investment Planner mounts. The two planners are siblings:
+         both are sandboxes where you model a future flow of money.
+
+         The sample projection that used to sit here (a row showing
+         ৳ 8,745 a month, with a footnote about no loan being taken)
+         went away for the same reason the kits went from the
+         Investment Planner's empty state: it was decoration
+         competing with the one button the user came to press. The
+         arithmetic is one screen away and it is live there. */}
       {plans.length === 0 ? (
-        <div className="card flex flex-col gap-3 items-start">
-          <div className="t-15 font-semibold text-ink">No projections yet</div>
-          <p className="t-13 text-muted leading-relaxed max-w-prose">
-            Try a sample — 100,000 BDT at 9% for 12 months — and see the EMI + total interest computed live.
-          </p>
-          <Button variant="primary" onClick={startNew}>Start a projection</Button>
-        </div>
+        <StarterCertificate
+          title="No loan projections yet"
+          lead="Model a loan and see the EMI and total interest before you commit to anything."
+          action={
+            <Button variant="primary" onClick={startNew}>
+              Start a Loan
+            </Button>
+          }
+        />
       ) : (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4 items-start">

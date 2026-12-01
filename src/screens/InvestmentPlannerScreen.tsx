@@ -13,7 +13,6 @@ import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useStore } from '../domain/store';
 import {
-  INVESTMENT_PLAN_KITS,
   investmentPlanInterest,
   investmentPlanMaturityDate,
   investmentPlanMaturityValue,
@@ -23,27 +22,16 @@ import {
 import { Button } from '../components/Button';
 import { fmtBDT, fmtDate } from '../lib/format';
 import { daysBetween, today } from '../domain/math';
-import { formatDuration, formatDurationShort } from '../domain/duration';
-import { cardSurfaceStyle, investmentTone, leftBarClass, toneTextClass } from '../lib/cardSurface';
+import { formatDurationShort } from '../domain/duration';
+import { investmentTone } from '../lib/cardSurface';
 import { Pill } from '../components/Pill';
-import { InvestTile } from '../components/InvestLoanTile';
+import { StarterCertificate } from '../components/planner/StarterCertificate';
 
 export function InvestmentPlannerScreen() {
   const navigate = useNavigate();
   const state = useStore(s => s.state);
-  const addInvestmentPlan = useStore(s => s.addInvestmentPlan);
   const plans = listInvestmentPlans(state);
   const todayISO = today().toISOString().slice(0, 10);
-
-  function startFromKit(kitId: 'dps' | 'fdr' | 'savings') {
-    const kit = INVESTMENT_PLAN_KITS.find(k => k.id === kitId);
-    if (!kit) return;
-    const id = addInvestmentPlan({
-      ...kit.defaults,
-      name: kit.name,
-    });
-    navigate(`/plan/invest/${id}`);
-  }
 
   // Default sort: soonest-maturity-first. Users care about "what's
   // next" more than the order they happened to add things in.
@@ -82,59 +70,34 @@ export function InvestmentPlannerScreen() {
         </div>
       </header>
 
-      {/* Empty state — leads with the user's actual question
-         ("how much could this earn me?") and surfaces the kit
-         projections inline so the math is visible before they tap. */}
+      {/* Empty state — a heading and one button.
+
+         This went through three shapes and landed here. It started as
+         a plain card, became a full certificate (serial, stamp,
+         ledger of starter kits, closing totals), and every version
+         of that was wrong: the closing block summed the three kits
+         to "Committed ৳ 2,10,000", which is a portfolio of plans the
+         user had never made — and a certificate with a serial number
+         attests that a record exists.
+
+         An empty state has one job: say what the screen is for and
+         offer the verb that starts it. The kits used to live here as
+         rows, but they are what the plan screen is FOR — showing
+         them on an empty board was decoration competing with the
+         one button the user came to press. */}
       {plans.length === 0 ? (
-        <section className="card flex flex-col gap-5">
-          <div className="flex flex-col gap-2">
-            <div className="t-18 font-bold tracking-tight text-ink">
-              How much could a 1-year FDR at 9% earn you?
-            </div>
-            <p className="t-13 text-muted leading-relaxed max-w-prose">
-              Pick a starter kit to see the projection. Nothing moves real money — it's a sandbox.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {INVESTMENT_PLAN_KITS.map(kit => {
-              const projected = investmentPlanMaturityValue({
-                ...kit.defaults,
-                id: 'preview',
-                name: kit.name,
-                dirty: false,
-                savedAt: null,
-              } as Parameters<typeof investmentPlanMaturityValue>[0]);
-              const termLabel = formatDuration(kit.defaults.termMonths);
-              const cardTone = investmentTone(kit.id as 'dps' | 'fdr' | 'savings');
-              return (
-                <button
-                  key={kit.id}
-                  type="button"
-                  onClick={() => startFromKit(kit.id)}
-                  className="card card-link flex flex-col items-start gap-2 p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 relative overflow-hidden"
-                  style={cardSurfaceStyle(cardTone)}
-                >
-                  {/* Left accent bar — 3px tone-coloured stripe, matched
-                      to the kit's category (DPS / FDR / Savings). */}
-                  <span
-                    aria-hidden
-                    className={`absolute left-0 top-4 bottom-4 w-[3px] rounded-r-full pointer-events-none ${leftBarClass(cardTone)}`}
-                  />
-                  <span className="t-30 leading-none">
-                    <InvestTile size={28} type={kit.id} />
-                  </span>
-                  <div className="t-13 font-semibold text-ink">{kit.name}</div>
-                  <div
-                    className={`t-12 font-bold tabular leading-tight ${toneTextClass(cardTone)}`}
-                  >
-                    → {fmtBDT(projected)} <span className="font-normal text-muted">in {termLabel}</span>
-                  </div>
-                  <p className="t-11 text-muted leading-relaxed">{kit.description}</p>
-                </button>
-              );
-            })}
-          </div>
-        </section>
+        <StarterCertificate
+          title="No investment plans yet"
+          lead="Set aside money in a DPS, an FDR or a savings certificate and watch what it could grow into."
+          action={
+            <Button
+              variant="primary"
+              onClick={() => navigate('/plan/invest/new')}
+            >
+              Start an Investment
+            </Button>
+          }
+        />
       ) : (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-[2fr_1fr] gap-4">

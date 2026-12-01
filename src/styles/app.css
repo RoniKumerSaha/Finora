@@ -2536,6 +2536,63 @@ main > * {
 }
 
 /* ============================================================
+   THE STARTER CERTIFICATE (.inv-cert--starter)
+   ============================================================
+   The empty state for the two PLANNERS — the Investment Planner
+   and the Loan Calculator. They are siblings (both are sandboxes
+   where you model a future flow of money), so they wear the SAME
+   sheet, and the two screens read as one surface.
+
+   IT IS A BLANK SHEET, NOT A PRINTED ONE.
+
+   The shell is the certificate's, because the two planners are the
+   same kind of surface and the document family should hold. The
+   MARKS are not. A certificate carries a serial number, a stamp,
+   an engraved name and closing figures — every one of those
+   asserts that a record exists. On an empty board they asserted
+   it falsely: the sheet said "NO. 000003 · 3 STARTER KITS" and
+   closed on "Committed ৳ 2,10,000 · At maturity ৳ 2,32,165",
+   which is a portfolio of three plans the user had never made.
+
+   It also carried a LEDGER — the three starter kits as rows, each
+   with the figure it would produce, and on the Loan Calculator a
+   sample projection with its EMI. That was decoration competing
+   with the one button the user came to press, and the arithmetic it
+   showed is one screen away, live.
+
+   So what remains is a heading, one sentence, and the verb. The
+   perforations and the type stay, because the sheet should still
+   read as part of the family. The tone wash goes: green said "a
+   live holding", which is the exact wrong signal on a board with
+   nothing on it.
+   ============================================================ */
+
+.inv-cert--starter {
+  --tone: var(--primary);
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--muted-2) 6%, #1E2A24) 0%,
+      color-mix(in srgb, var(--muted-2) 3%, #22302A) 55%,
+      #1A241F 100%
+    );
+}
+
+/* The lead — the one sentence that says what to do. */
+.inv-cert__lead {
+  margin-top: 12px;
+  font-size: var(--text-13);
+  line-height: 1.6;
+  color: var(--muted);
+  max-width: 68ch;
+}
+
+/* The sheet's own call to action, below the lead. */
+.inv-cert__action {
+  margin-top: 18px;
+}
+
+/* ============================================================
    THE CLOSED CERTIFICATE (.inv-cert--closed)
    ============================================================
    A retired holding is a SPENT document — the same sheet, printed
@@ -2587,6 +2644,14 @@ main > * {
   border-style: dashed;
   color: var(--muted);
   transform: rotate(-4deg);
+}
+
+/* The empty state's serial line. A certificate's serial asserts that
+   a record exists; this one says the opposite, in the same place
+   and the same type. */
+.inv-cert__serial--blank {
+  color: var(--muted-2);
+  text-transform: uppercase;
 }
 
 /* A closed card has no seal, so the fields sit closer to the
