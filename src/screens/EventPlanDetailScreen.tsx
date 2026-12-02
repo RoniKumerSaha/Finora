@@ -161,7 +161,7 @@ interface StampParts {
   day: string;
   month: string;
   urgency: string;
-  tone: 'none' | 'soon' | 'past' | 'done' | 'aside';
+  tone: 'none' | 'plain' | 'soon' | 'past' | 'done' | 'aside';
 }
 
 function stampParts(row: plans.EventLedgerRow): StampParts {
@@ -189,7 +189,95 @@ function stampParts(row: plans.EventLedgerRow): StampParts {
   if (row.dueIn <= 7) {
     return { day, month, urgency: `In ${row.dueIn} day${row.dueIn === 1 ? '' : 's'}`, tone: 'soon' };
   }
-  return { day, month, urgency: `In ${row.dueIn} days`, tone: 'none' };
+  /* A dated cost that is simply not near is PLAIN — a normal stamp
+     with a solid border.
+
+     It used to return the same tone as an undated cost, which wore
+     the dashed "no date" box. So a wedding due next year looked
+     exactly like a cost the user had never dated, and the two could
+     only be told apart by reading the stamp itself. The dash now
+     means what it says: no date. */
+  return { day, month, urgency: `In ${row.dueIn} days`, tone: 'plain' };
+}
+
+/* ── The date stamp, editable ─────────────────────────────────────── */
+
+/**
+ * The date stamp is a FIELD, not a printed mark.
+ *
+ * It used to be a `<span>` — the date was whatever the user had set
+ * when they created the cost, and the only way to change it was to
+ * open the category modal, where the due date sat in a three-column
+ * grid next to "Budget" and "Spent". That made the most urgent thing
+ * on the row — WHEN — the hardest thing to reach, and it meant a plan
+ * could not be re-dated without a detour into a dialog.
+ *
+ * So the stamp itself opens a date picker. The stamp keeps its
+ * printed look — the day over the month, the urgency colour — and a
+ * native date input sits invisibly ON TOP of it, so the OS picker
+ * appears exactly where the user tapped.
+ *
+ * The native input is transparent and unstyled, but it is a REAL
+ * input: it gives the platform picker, keyboard and accessibility
+ * for free, which a hand-rolled calendar would have to re-invent.
+ */
+function DateStampEditor({
+  dueDate,
+  parts,
+  catName,
+  onChange,
+}: {
+  dueDate: string | undefined;
+  parts: StampParts;
+  catName: string;
+  onChange: (next: string | undefined) => void;
+}) {
+  /* The input keeps a draft so the user can clear the date without
+     the field snapping back to the old value on the next render. */
+  const [draft, setDraft] = useState(dueDate ?? '');
+  useEffect(() => { setDraft(dueDate ?? ''); }, [dueDate]);
+
+  return (
+    <span
+      className={[
+        'event-datestamp',
+        parts.tone === 'soon' ? 'event-datestamp--soon'
+          : parts.tone === 'past' ? 'event-datestamp--past'
+          : parts.tone === 'done' ? 'event-datestamp--done'
+          : parts.tone === 'none' ? 'event-datestamp--none' : '',
+      ].join(' ')}
+    >
+      <span className="event-datestamp__d">{parts.day}</span>
+      <span className="event-datestamp__m">{parts.month}</span>
+
+      {/* The picker. It covers the stamp exactly, so tapping the day
+          or the month opens the calendar — the whole stamp is the
+          target, not a little icon the user has to find. */}
+      <input
+        type="date"
+        value={draft}
+        aria-label={`Due date for ${catName}`}
+        title="Change the due date"
+        onChange={e => {
+          setDraft(e.target.value);
+          onChange(e.target.value || undefined);
+        }}
+        onClick={e => {
+          /* Safari and Firefox render a native date field's picker
+             only when the visible text is clicked. The stamp is a
+             stack of spans drawn OVER the input, so a click would
+             land on the stamp and never reach the field. Forwarding
+             the click to the input makes the picker open on every
+             platform. */
+          const el = e.currentTarget;
+          if (typeof el.showPicker === 'function') {
+            try { el.showPicker(); } catch { /* the browser declined — the field still focuses */ }
+          }
+        }}
+        className="event-datestamp__pick"
+      />
+    </span>
+  );
 }
 
 /* ── The screen ────────────────────────────────────────────────────── */
@@ -241,6 +329,20 @@ export function EventPlanDetailScreen() {
     dated.sort((a, b) => (a.cat.dueDate ?? '').localeCompare(b.cat.dueDate ?? ''));
     return [...dated, ...undated];
   }, [ledger.rows]);
+
+  /* Which costs are open.
+
+     The map holds ONLY the rows the user has touched — a row that is
+     absent is shut. That way a new cost added later starts shut,
+     whatever the bulk toggle was doing a moment ago. */
+  const openCount = rows.filter(r => openRows[r.cat.id]).length;
+  const allOpen = rows.length > 0 && openCount === rows.length;
+
+  function setAllOpen(next: boolean) {
+    const map: Record<string, boolean> = {};
+    if (next) for (const r of rows) map[r.cat.id] = true;
+    setOpenRows(map);
+  }
 
   function startNewCategory() {
     setNewCatDraft({ emoji: '🏨', name: '', dueDate: '' });
@@ -350,6 +452,34 @@ export function EventPlanDetailScreen() {
               </div>
             )}
 
+            {/* The bulk toggle — open every cost's breakdown, or close
+                them all.
+
+                Each row has its own caret, and a plan with eight
+                costs means eight taps to see the whole sheet and
+                eight more to put it away. One control does it in one
+                press.
+
+                It says what it WILL do, not what has happened: the
+                label follows the state — "Expand all" when some rows
+                are shut, "Collapse all" when they are open. A toggle
+                that named its own past ("Expanded!") would leave the
+                user guessing whether the next press opens or closes.
+
+                It only appears once there is something to expand. */}
+            {rows.length > 1 && (
+              <div className="event-bulk">
+                <button
+                  type="button"
+                  onClick={() => setAllOpen(!allOpen)}
+                  className="event-bulk__btn"
+                  aria-pressed={allOpen}
+                >
+                  {allOpen ? 'Collapse all' : 'Expand all'}
+                </button>
+              </div>
+            )}
+
             {rows.map(row => (
               <ItineraryRow
                 key={row.cat.id}
@@ -360,6 +490,9 @@ export function EventPlanDetailScreen() {
                 onOpenEditor={() => { setSelectedCatId(row.cat.id); setNewCatDraft(null); }}
                 onToggleAside={() => setAside(ev.id, row.cat.id, !row.aside)}
                 onRemove={() => removeRow(row.cat as EventCategory)}
+                onEditDueDate={next => {
+                  updateCategory(ev.id, row.cat.id, { dueDate: next });
+                }}
                 onToggleItem={itemId => {
                   const item = row.cat.items.find(i => i.id === itemId);
                   if (!item) return;
@@ -428,21 +561,39 @@ export function EventPlanDetailScreen() {
             <div className="event-punch__k">
               {daysToGo >= 0 ? 'Days to go' : 'Days past'}
             </div>
-            <PunchGrid days={daysToGo} />
             <div className={[
               'event-punch__n',
               daysToGo > 0 && daysToGo <= 7 ? 'event-punch__n--soon'
                 : daysToGo > 0 ? '' : daysToGo === 0 ? 'event-punch__n--now' : 'event-punch__n--past',
             ].join(' ')}
             >
-              {daysToGo === 0 ? 'Today' : Math.abs(daysToGo)}
-            </div>
-            <div className="event-punch__w">
-              {daysToGo > 0 ? 'days to go' : daysToGo === 0 ? 'the day is here' : 'days past'}
+              {/* The figure. It is wrapped so the number and the unit
+                  are two real boxes — a bare text node in a flex row
+                  is an anonymous item, which cannot be measured and
+                  cannot be given a width of its own. */}
+              <span className="event-punch__v">
+                {daysToGo === 0 ? 'Today' : Math.abs(daysToGo)}
+              </span>
+              {/* The unit rides WITH the figure.
+
+                  It used to be a separate line under the number, and
+                  the label above already said "Days to go" — so the
+                  stub said "Days to go", then a bare "9", then "Days
+                  to go" again. Three statements for one fact, and the
+                  number sat alone in the middle of it.
+
+                  The unit now sits beside the figure, so the label
+                  above names the block and the figure carries its
+                  own measure. Nothing is said twice. */}
+              {daysToGo !== 0 && (
+                <span className="event-punch__u">
+                  {daysToGo > 0 ? 'days' : 'days past'}
+                </span>
+              )}
             </div>
           </div>
 
-          <div style={{ marginTop: 22 }}>
+          <div className="event-stubmoney">
             <div className="event-stubrow">
               <span className="event-stubrow__k">Total</span>
               <span className="event-stubrow__n">{fmtBDT(ledger.total)}</span>
@@ -457,12 +608,12 @@ export function EventPlanDetailScreen() {
             </div>
           </div>
 
-          <StubNote ledger={ledger} daysToGo={daysToGo} />
-
-          <div className="event-stubfoot">
-            <span>Finora · {serial}</span>
-            <span>{fmtDateShort(ev.eventDate)} {ev.eventDate.slice(0, 4)}</span>
-          </div>
+          {/* The stub is as tall as the body beside it, and the stub's
+              own content is shorter. The spare height is parked HERE,
+              under the last line, so it reads as the tail of a torn
+              ticket — and not as a hole punched through the middle of
+              the stub, which is where it used to fall. */}
+          <div className="event-stubtail" aria-hidden />
         </div>
       </div>
 
@@ -493,89 +644,7 @@ export function EventPlanDetailScreen() {
   );
 }
 
-/* ── The punched countdown ────────────────────────────────────────── */
-
-/**
- * One hole per day, punched out of the ticket. The LAST hole is lit
- * — that is the day.
- *
- * Thirty holes is a lot, so they wrap into rows (the grid is ten
- * across). A past event gets a single hole: the day has come and
- * gone, and punching thirty holes for it would be a lie.
- */
-function PunchGrid({ days }: { days: number }) {
-  if (days < 0) {
-    return (
-      <div className="event-punch__grid" aria-hidden>
-        <span className="event-punch__h event-punch__h--last" />
-      </div>
-    );
-  }
-  const n = Math.max(1, Math.min(days, 120));
-  const holes = [];
-  for (let i = 0; i < n; i++) {
-    holes.push(
-      <span
-        key={i}
-        className={[
-          'event-punch__h',
-          i === n - 1 ? 'event-punch__h--last' : '',
-        ].join(' ')}
-      />,
-    );
-  }
-  return <div className="event-punch__grid" aria-hidden>{holes}</div>;
-}
-
 /* ── The closing sentence ─────────────────────────────────────────── */
-
-/**
- * The ONE sentence the sheet ends with. The old screen ended with a
- * percentage and a bar; the sheet already shows what is settled, so
- * the bar is gone and what is left is the sentence the user actually
- * wanted: how much, across how many, and what is due next.
- *
- * A cost that is already late is OVERDUE and says so in red. It is
- * never the "next up" — "next up" means next, not late.
- */
-function StubNote({ ledger, daysToGo }: { ledger: plans.EventLedgerSummary; daysToGo: number }) {
-  const overdue = ledger.rows.filter(r => !r.aside && !r.settled && r.dueIn !== null && r.dueIn < 0);
-
-  let cls = 'event-stubnote';
-  let body: React.ReactNode;
-
-  if (ledger.total > 0 && ledger.left <= 0) {
-    body = (
-      <>
-        Everything is paid. <b>{fmtBDT(ledger.total)}</b> settled,{' '}
-        <b>{daysToGo > 0 ? `${daysToGo} days to go` : daysToGo === 0 ? 'the day is here' : 'the day has passed'}.</b>
-      </>
-    );
-  } else if (overdue.length > 0) {
-    cls += ' event-stubnote--past';
-    body = (
-      <>
-        <b>{fmtBDT(ledger.left)}</b> still to pay, and{' '}
-        <b>{overdue.length}</b> cost{overdue.length === 1 ? ' is' : 's are'} overdue —{' '}
-        {overdue.map(r => r.cat.name).join(', ')}.
-      </>
-    );
-  } else if (ledger.next) {
-    cls += ' event-stubnote--warn';
-    const n = ledger.openCount;
-    body = (
-      <>
-        <b>{fmtBDT(ledger.left)}</b> still to pay across <b>{n}</b> cost{n === 1 ? '' : 's'}.{' '}
-        The next one due is <b>{ledger.next.cat.name}</b>, in{' '}
-        <b>{ledger.nextDueIn} day{ledger.nextDueIn === 1 ? '' : 's'}</b>.
-      </>
-    );
-  } else {
-    body = <><b>{fmtBDT(ledger.left)}</b> still to pay.</>;
-  }
-
-  return <div className={cls}>{body}</div>;
-}
 
 /* ── One itinerary row ────────────────────────────────────────────── */
 
@@ -587,6 +656,7 @@ function ItineraryRow({
   onOpenEditor,
   onToggleAside,
   onRemove,
+  onEditDueDate,
   onToggleItem,
   onEditItemAmount,
   onEditItemLabel,
@@ -601,6 +671,7 @@ function ItineraryRow({
   onOpenEditor: () => void;
   onToggleAside: () => void;
   onRemove: () => void;
+  onEditDueDate: (next: string | undefined) => void;
   onToggleItem: (itemId: string) => void;
   onEditItemAmount: (itemId: string, amount: number) => void;
   onEditItemLabel: (itemId: string, label: string) => void;
@@ -705,18 +776,15 @@ function ItineraryRow({
         </button>
 
         {/* The DATE STAMP — a corner stamp, the one thing that says
-            when. */}
-        <span className={[
-          'event-datestamp',
-          parts.tone === 'soon' ? 'event-datestamp--soon'
-            : parts.tone === 'past' ? 'event-datestamp--past'
-            : parts.tone === 'done' ? 'event-datestamp--done'
-            : parts.tone === 'none' ? 'event-datestamp--none' : '',
-        ].join(' ')}
-        >
-          <span className="event-datestamp__d">{parts.day}</span>
-          <span className="event-datestamp__m">{parts.month}</span>
-        </span>
+            when. It is also a field: tap it and the OS date picker
+            opens right there, so the date can be changed from the
+            place the user is reading it. */}
+        <DateStampEditor
+          dueDate={cat.dueDate}
+          parts={parts}
+          catName={cat.name}
+          onChange={next => onEditDueDate(next)}
+        />
 
         <div className="event-row__main">
           <div className="event-row__head">

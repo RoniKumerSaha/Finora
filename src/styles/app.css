@@ -5747,7 +5747,12 @@ main > * {
 .event-ticket {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 216px;
+  /* The stub is the money, and money needs room. At 216px a fare
+     like ৳ 3,45,35,680 crowded the label off the perforation and
+     forced the figure to break its alignment with the body. It is
+     268px now — wide enough for a crore-plus figure to sit on one
+     line beside its label, with the same air on both sides. */
+  grid-template-columns: minmax(0, 1fr) 268px;
   overflow: hidden;
   border-radius: 8px;
   background: var(--surface-3);
@@ -5812,7 +5817,13 @@ main > * {
 /* ---- The stub — the money, torn off along the perforation ---- */
 .event-ticket__stub {
   position: relative;
-  padding: 22px 20px 24px;
+  /* The stub's padding is matched to the body's (22px top, 24px
+     bottom) so the two halves of the ticket share one baseline
+     rhythm. Its left pad is deeper — 22px, matching the body's own
+     left pad — because the perforation's teeth eat 10px into this
+     edge, and without the extra room the labels sat against the
+     tears. */
+  padding: 22px 22px 24px;
   background: linear-gradient(
     160deg,
     color-mix(in srgb, var(--accent) 9%, var(--surface-2)),
@@ -5851,146 +5862,179 @@ main > * {
   }
 }
 
-/* ---- THE PUNCHED COUNTDOWN ----
+/* ---- THE COUNTDOWN ----
 
-   The days are punched out of the stub, one hole per day, and the
-   LAST hole is lit — that is the day. Thirty holes is a lot, so
-   they wrap into rows. It is a countdown you can count with your
-   eyes. */
-.event-punch { margin-top: 18px; }
+   The stub's countdown is a FIGURE, not a picture. It used to be a
+   field of punched holes — one per day — but a wedding is planned
+   months ahead, so the holes either ran off the ticket or spilled
+   into a grid of rings that pushed the money down the stub and
+   drowned the fare. The fare is why the stub exists.
+
+   So the grid is gone. What is left is the number, in the accent
+   colour, with its unit beside it: "50 DAYS". It sits directly
+   under the label, on the stub's right edge, in the same column as
+   every money figure below it. */
+.event-punch { margin-top: 0; }
 .event-punch__k {
   font-size: var(--r-10);
   font-weight: 700;
   color: var(--muted);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
+  /* The stub is ONE column: the countdown's label sits on the same
+     right edge as the money below it, so the eye runs down the
+     ticket's right side and finds every figure in the same place. */
+  text-align: right;
 }
-.event-punch__grid {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
-  margin-top: 9px;
-}
-.event-punch__h {
-  width: 100%;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
-  background: transparent;
-}
-.event-punch__h--last {
-  background: var(--accent);
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
-}
+/* The figure — and its unit, side by side.
+
+   The two used to be baseline-aligned, which put the small unit's
+   baseline on the big number's baseline and left the unit riding
+   halfway up the figure's body. "50" then looked like it floated
+   above "DAYS" rather than standing beside it.
+
+   They are now aligned on their CENTRES, so the unit sits on the
+   figure's middle and the pair reads as one right-aligned
+   statement: "50 DAYS". The whole pair is pushed to the stub's
+   right edge, the same column the money below it uses. */
 .event-punch__n {
-  margin-top: 10px;
+  margin-top: 6px;
   font-size: var(--r-30);
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
   color: var(--accent);
   font-variant-numeric: tabular-nums;
   line-height: 1;
+  text-align: right;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+/* The figure itself — the number, as a box of its own. */
+.event-punch__v { flex: none; }
+/* The unit rides with the figure — small, muted, and set in its own
+   weight so "9 days" reads as one statement rather than a number
+   with a caption. */
+.event-punch__u {
+  font-size: var(--r-11);
+  font-weight: 700;
+  letter-spacing: var(--tracking-narrow);
+  text-transform: uppercase;
+  color: var(--muted);
+  /* Nudged up a hair: the unit's cap-height should meet the
+     figure's middle, not its baseline. */
+  transform: translateY(-1px);
 }
 .event-punch__n--soon { color: var(--warn); }
 .event-punch__n--now { color: var(--accent); }
 .event-punch__n--past { color: var(--danger); }
-.event-punch__w {
-  margin-top: 6px;
-  font-size: var(--r-11);
-  font-weight: 700;
-  color: var(--muted);
-  letter-spacing: var(--tracking-narrow);
-  text-transform: uppercase;
-}
 
-/* ---- The stub's money ---- */
+/* ---- The stub's money ----
+
+   Every row is a LABEL above a FIGURE, and both are right-aligned.
+
+   The rows used to be a `space-between` pair — the label hard left,
+   the figure hard right, with a gulf of nothing between them. With
+   a crore-plus figure that gulf became the width of the stub, so
+   "TOTAL" and its amount read as two unrelated things on opposite
+   edges of the ticket. Worse, the rows above the fare were left-
+   aligned while the fare itself was right-aligned, so the stub had
+   two alignments and no column.
+
+   Now the whole money block is ONE column: the labels stack, the
+   figures stack, and every figure lands on the stub's right edge —
+   the same edge the body above ends on. The stub reads as a single
+   printed column, which is what a ticket's fare block is. */
+/* The money block.
+
+   It follows the countdown with a comfortable gap and the note
+   follows it, so the stub reads as one tight printed column: the
+   days, then the money, then the sentence, then the foot.
+
+   The stub used to push the note to the very bottom of the ticket
+   (`margin-top: auto` on the note), which opened a wide dead band
+   between the fare and the sentence and made the stub look broken
+   in half. The slack now falls at the BOTTOM of the stub instead,
+   under the footer, where it reads as the tail of a torn ticket
+   rather than as a hole in the middle of one. */
+.event-stubmoney { margin-top: 0; padding-top: 18px; }
 .event-stubrow {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 0;
+  display: block;
+  padding: 9px 0;
   border-bottom: 1px dashed color-mix(in srgb, var(--ink) 14%, transparent);
 }
-.event-stubrow:first-of-type { margin-top: 22px; }
 .event-stubrow:last-of-type { border-bottom: 0; }
 .event-stubrow__k {
+  display: block;
   font-size: var(--r-10);
   font-weight: 700;
   color: var(--muted);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   /* The label never wraps — "STILL TO PAY" is three words on one
-     line, not one word per line. The stub is narrow, so the label
-     takes what it needs and the figure gets the rest. */
+     line, not one word per line. */
   white-space: nowrap;
+  text-align: right;
 }
 .event-stubrow__n {
+  display: block;
   font-size: var(--r-18);
   font-weight: 700;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-align: right;
+  margin-top: 2px;
 }
-/* The fare — printed on its OWN line.
+/* The fare — printed LARGER than the rows above it.
 
-   A real ticket prints its fare large and alone, with the label
-   above it. That is also the only way the number fits: the stub is
-   216px wide with 20px of padding, so a six-figure taka amount and
-   the words "STILL TO PAY" can never share a line. Stacked, the
-   figure gets the full 176px and still lands on the stub's right
-   edge. */
+   It keeps the stub's shape — a label above a figure, both on the
+   stub's right edge — and only changes the WEIGHT: a bigger figure
+   in the accent colour, and a rule above it that separates the fare
+   from the running totals.
+
+   That rule is DASHED, like the rules between the rows above it. It
+   used to be a solid line in full `--ink`, which read as a bright
+   bar cut across the stub — brighter than the money it was
+   separating, and the only unbroken rule on the sheet. The fare is
+   the loudest thing on the stub; its rule is not. */
 .event-stubrow--big {
-  display: block;
   padding-top: 14px;
   margin-top: 6px;
-  border-top: 1px solid var(--ink);
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent);
   border-bottom: 0;
 }
 .event-stubrow--big .event-stubrow__k {
   color: var(--ink);
   font-size: var(--r-11);
-  display: block;
 }
 .event-stubrow--big .event-stubrow__n {
   font-size: var(--r-26);
   letter-spacing: var(--tracking-tight);
   color: var(--accent);
-  display: block;
-  text-align: right;
   margin-top: 3px;
 }
 
-/* The closing sentence, printed on the stub like a ticket's terms. */
-.event-stubnote {
-  margin-top: auto;
-  padding-top: 16px;
-  font-size: var(--r-12);
-  color: var(--muted);
-  line-height: 1.5;
-}
-.event-stubnote b { color: var(--ink); font-weight: 700; }
-.event-stubnote--past b { color: var(--danger-title); }
-.event-stubnote--warn b { color: var(--warn); }
+/* The tail — where the stub's spare height goes.
 
-.event-stubfoot {
-  margin-top: 14px;
-  padding-top: 10px;
-  border-top: 1px dashed color-mix(in srgb, var(--ink) 14%, transparent);
-  font-size: var(--r-10);
-  color: var(--muted-2);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
+   The stub is a flex column as tall as the body beside it, and its
+   own content is shorter. That spare height used to land in the
+   middle of the stub — between the fare and the closing sentence,
+   or between the sentence and the footer — and it read as a hole
+   punched through the ticket.
+
+   The sentence and the footer are gone now: the fare block says
+   everything the stub needs to say, and the body's own itinerary
+   already carries the overdue costs and the next due date. What
+   remains is the countdown and the money, so the spare height falls
+   HERE, under the last line, where it reads as the ragged tail of a
+   torn stub. */
+.event-stubtail { margin-top: auto; }
 
 /* ---- The itinerary rows ---- */
 .event-itin {
   margin-top: 20px;
-  padding-top: 14px;
   border-top: 1px solid var(--border-2);
 }
 
@@ -6060,7 +6104,14 @@ main > * {
 
 /* The DATE STAMP — a corner stamp, the way a passport or a docket
    is marked. It is the one thing that says when. */
+/* The DATE STAMP — a corner stamp, the way a passport or a docket
+   is marked. It is the one thing that says when.
+
+   It is also a FIELD: a real date input sits on top of it (see
+   `.event-datestamp__pick` below), so tapping the stamp opens the
+   platform's date picker right where the user tapped. */
 .event-datestamp {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -6071,6 +6122,7 @@ main > * {
   border: 1.5px solid var(--border);
   font-variant-numeric: tabular-nums;
   line-height: 1.1;
+  cursor: pointer;
   transition:
     transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1),
     border-color 200ms ease,
@@ -6100,12 +6152,18 @@ main > * {
 .event-datestamp--soon .event-datestamp__d { color: var(--warn); }
 .event-datestamp--done { border-color: color-mix(in srgb, var(--success) 45%, transparent); }
 .event-datestamp--done .event-datestamp__d { color: var(--success-title); }
-/* A row with NO date still gets a stamp — a dashed, empty one, so
-   the column never breaks its rhythm. It has to be READABLE
-   though: the dash was `--muted-2` on a dashed `--border` box and
-   it vanished into the paper. The dash is now `--muted` and the
-   dashes are brighter, so the row reads "no date" at a glance
-   instead of "something is broken here". */
+/* A row with NO date still gets a stamp — an empty one, so the
+   column never breaks its rhythm. It has to be READABLE though: the
+   dash was `--muted-2` on a dashed `--border` box and it vanished
+   into the paper. The dash is now `--muted` and the dashes are
+   brighter, so the row reads "no date" at a glance instead of
+   "something is broken here".
+
+   The dashed box is reserved for THIS and nothing else. A cost that
+   IS dated but simply is not near used to wear the same dashed box,
+   so a wedding due next year looked exactly like a cost the user had
+   never dated — the two could only be told apart by reading the
+   stamp itself. Now a dated cost always has the solid box. */
 .event-datestamp--none {
   border-style: dashed;
   border-color: var(--muted-2);
@@ -6113,6 +6171,70 @@ main > * {
 .event-datestamp--none .event-datestamp__d {
   color: var(--muted);
   font-size: var(--r-14);
+}
+
+/* The picker that sits OVER the stamp.
+
+   The stamp is a printed mark — the day over the month — but it is
+   also a FIELD. A real `<input type="date">` is laid over it, the
+   same size, with its own text and its calendar icon taken away.
+
+   The field is invisible but it is NOT `display:none` and not
+   `opacity:0` on a wrapper: a hidden input cannot be focused, cannot
+   be reached by the keyboard, and cannot open the platform picker.
+   So the input keeps its box and its hit area and only loses its
+   skin.
+
+   The text is transparent rather than `font-size:0` so the input
+   still lays out at the stamp's size — the browser reserves the
+   space the text would have taken, and the stamp underneath lines up
+   with it. */
+.event-datestamp__pick {
+  position: absolute;
+  /* The stamp has a 1.5px border, and an absolutely positioned
+     child is placed INSIDE the padding box — so `inset: 0` would
+     leave the input 3px narrower than the stamp and the two edges
+     would not quite meet. Pulling the input out by the border's own
+     width makes it cover the stamp exactly, border and all, so the
+     whole thing is one tap target. */
+  inset: -1.5px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: transparent;
+  font-size: var(--r-11);
+  cursor: pointer;
+  /* The native picker icon would sit on top of the printed stamp and
+     make the column noisy — two dates in one box. */
+  opacity: 0.999;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.event-datestamp__pick::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.event-datestamp__pick::-webkit-datetime-edit,
+.event-datestamp__pick::-webkit-inner-spin-button,
+.event-datestamp__pick::-webkit-clear-button {
+  opacity: 0;
+  color: transparent;
+}
+/* The stamp's own hover swell is the affordance that says "this is
+   editable" — the stamp grows and takes the row's tone, so the user
+   reaches for it. */
+.event-datestamp__pick:focus-visible {
+  outline: none;
+}
+.event-datestamp:has(.event-datestamp__pick:focus-visible) {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
 .event-row__name {
@@ -6617,6 +6739,56 @@ main > * {
   transform: rotate(90deg);
 }
 
+/* ---- The bulk toggle — Expand all / Collapse all ----
+
+   It sits on its own hairline above the rows, at the RIGHT edge so it
+   lines up with the column of figures below it and reads as a
+   control on the sheet rather than another row of it.
+
+   It is QUIET: a small muted label that goes green when the pointer
+   arrives. Green is the app's colour for money and for active
+   things, and a toggle is neither — it is a convenience. It should
+   not out-shout the money it is arranging. */
+/* The bulk toggle.
+
+   It sits FLUSH against the rule that opens the itinerary — the
+   black line is the top of the list, and the toggle is the list's
+   own heading, so it belongs ON the line rather than floating
+   fourteen pixels below it.
+
+   The rows carry the air instead, so the first row is not crushed
+   against the toggle. */
+.event-bulk {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 10px;
+  margin-bottom: 12px;
+}
+.event-bulk__btn {
+  font-size: var(--r-11);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  /* Lighter than `--muted-2`, so it sits back behind the money — but
+     still a colour a person can READ. It was once `--muted-2` mixed
+     to 72% transparent, which on the dark sheet came out at roughly
+     a 3:1 contrast: the label was technically there and practically
+     invisible. It now sits at `--muted`, the quietest text the app
+     still considers legible. */
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+  padding: 5px 2px;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+.event-bulk__btn:hover { color: var(--primary); }
+.event-bulk__btn:focus-visible {
+  outline: none;
+  color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
 /* ---- The ADD A COST row ----
    A single quiet line, the way a ledger's next empty line is a
    line and not a box. */
@@ -6722,11 +6894,43 @@ main > * {
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: 16px 18px 18px;
+  padding: 0;
 }
 .event-card__link:focus-visible {
   outline: none;
   box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+/* ---- THE TWO SECTIONS ----
+
+   The card is a ticket torn in two: the event itself on top, the
+   fare below. A dashed rule runs between them — the perforation —
+   and the fare block is washed a shade darker, so the two halves
+   read as two parts rather than as one long list.
+
+   It used to be one undivided block: the name, the date, the
+   countdown, then the money, all strung together with a single
+   hairline in the middle. The eye had no idea where the event
+   stopped and the money began. */
+.event-card__head {
+  padding: 14px 18px 11px;
+}
+
+/* The fare block — the second section.
+
+   It is COMPACT: the two figures sit close, the section's own
+   padding is thin, and the gap between the two figures is small.
+   The card is a ticket stub in a list — it has to be scannable at
+   a glance, and every extra pixel of air is a pixel the user
+   scrolls past. */
+.event-card__figures {
+  margin-top: 0;
+  padding: 11px 18px 13px;
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 20%, transparent);
+  background: color-mix(in srgb, var(--bg) 34%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .event-card__top {
@@ -6758,6 +6962,15 @@ main > * {
   letter-spacing: 0.03em;
 }
 .event-card__when b { color: var(--ink); font-weight: 700; }
+/* The year is a quieter part of the date — but it was set in the
+   plain muted colour at the same weight as the year before, which
+   made "Jan 21 2027" read as two things: a bold date and a stray
+   number. It is now a hair lighter and a size down, so the day and
+   month lead and the year follows. */
+.event-card__when span {
+  font-size: var(--r-10);
+  color: var(--muted-2);
+}
 
 /* The perforated edge down the card's left — the ticket's stub
    seam, so a card reads as a torn stub rather than a plain box. */
@@ -6774,33 +6987,37 @@ main > * {
   background-size: 8px 13px, 8px 13px;
 }
 
-/* The card's figures — the fare. */
-/* The money — the fare, printed the way a ticket prints it.
+/* The money — the fare, as two LEDGER ROWS.
 
-   Both figures stack (label above, number below) and both numbers
-   land on the card's ONE right edge. Side by side they would be two
-   columns with two right edges, which is exactly what the ledger
-   rule forbids. */
-.event-card__figures {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px dashed var(--divider);
+   The rows used to stack the label above the number, both pulled to
+   the right. On the stub that was right — the stub is one narrow
+   column. On a wide card it was not: "TOTAL" sat hard left while
+   its amount sat hard right, with a gulf between them, and the two
+   labels had nothing to line up against each other.
+
+   Now each row is a ledger row: the label on the left, the figure
+   on the right, both on one baseline. The two labels line up with
+   each other, the two figures line up with each other, and every
+   figure lands on the card's ONE right edge — the same edge the
+   countdown above uses. */
+.event-card__fig {
   display: flex;
-  flex-direction: column;
-  gap: 9px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
 }
-.event-card__fig { min-width: 0; }
 .event-card__figk {
-  display: block;
+  flex: none;
   font-size: var(--r-10);
   font-weight: 700;
   color: var(--muted);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 .event-card__fign {
-  display: block;
-  margin-top: 3px;
+  flex: none;
   font-size: var(--r-18);
   font-weight: 700;
   color: var(--ink);
@@ -6811,38 +7028,30 @@ main > * {
 }
 .event-card__fign--accent { color: var(--accent); }
 
-/* The countdown, punched into the card's foot. */
-.event-card__punch {
-  margin-top: auto;
-  padding-top: 14px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 12px;
-}
-.event-card__holes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  max-width: 62%;
-}
-.event-card__hole {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
-}
-.event-card__hole--last {
-  background: var(--accent);
-  border-color: var(--accent);
-}
+/* The countdown — the third line of the head.
+
+   The head reads as a stack on the left: the NAME, the DATE under
+   it, and the DAYS TO GO under that. Three lines descending from
+   the title, which is how a person reads a name, a date and a
+   countdown — and it leaves the card's right edge free for the
+   figures, which is the only thing that is supposed to sit there.
+
+   The countdown was once a row of punched holes along the card's
+   foot with the figure shoved into the far corner. Forty little
+   rings made a long thin smear across the bottom of the card, the
+   figure had nothing beside it, and the status floated on its own
+   further up. */
 .event-card__count {
-  text-align: right;
+  margin-top: 5px;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
   line-height: 1;
-  flex: none;
 }
 .event-card__countn {
-  display: block;
+  /* The number is the loudest thing in the head — bigger and
+     heavier than the date above it, so a glance at the card reads
+     the countdown first. */
   font-size: var(--r-22);
   font-weight: 700;
   color: var(--accent);
@@ -6852,24 +7061,36 @@ main > * {
 .event-card__countn--soon { color: var(--warn); }
 .event-card__countn--past { color: var(--danger); }
 .event-card__countk {
-  display: block;
-  margin-top: 4px;
-  font-size: 9px;
-  font-weight: 700;
-  color: var(--muted);
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-}
-
-/* The status line — overdue / due soon / how many costs. */
-.event-card__status {
-  margin-top: 12px;
   font-size: var(--r-11);
+  font-weight: 700;
   color: var(--muted);
   letter-spacing: 0.03em;
 }
-.event-card__status--overdue { color: var(--danger); }
-.event-card__status--soon { color: var(--warn); }
+
+/* The status — overdue / due soon / how many costs.
+
+   It rides beside the countdown rather than sitting on a line of
+   its own, so a red "2 overdue" is next to the figure it explains
+   instead of stranded between two blocks. */
+.event-card__status {
+  margin-left: 3px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+.event-card__status--overdue {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.event-card__status--soon {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
 
 /* ============================================================
    THE CREATE-EVENT FORM (.event-form)

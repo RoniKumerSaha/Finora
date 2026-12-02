@@ -230,30 +230,51 @@ function EventPlanCard({
       <span aria-hidden className="event-card__perf" />
 
       <Link to={`/plan/event/${ev.id}`} className="event-card__link">
-        <div className="event-card__top">
-          <div className="min-w-0">
-            <div className="event-card__ident">
-              <span aria-hidden className="event-card__emoji">{ev.emoji || '📅'}</span>
-              <span className="event-card__name">{ev.name}</span>
+        {/* ── SECTION ONE — the event: who, when, how long ── */}
+        <div className="event-card__head">
+          <div className="event-card__top">
+            <div className="min-w-0">
+              <div className="event-card__ident">
+                <span aria-hidden className="event-card__emoji">{ev.emoji || '📅'}</span>
+                <span className="event-card__name">{ev.name}</span>
+              </div>
+              <div className="event-card__when">
+                <b>{fmtDateShort(ev.eventDate)}</b> <span>{ev.eventDate.slice(0, 4)}</span>
+              </div>
             </div>
-            <div className="event-card__when">
-              <b>{fmtDateShort(ev.eventDate)}</b> {ev.eventDate.slice(0, 4)} ·{' '}
-              {days >= 0 ? `${days} days to go` : `${Math.abs(days)} days ago`}
+            <div className="shrink-0">
+              <button
+                type="button"
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(ev.id); }}
+                className="t-11 text-muted hover:text-danger transition px-2 py-1 rounded-btn hover:bg-surface-2"
+                aria-label={`Delete ${ev.name}`}
+              >
+                Delete
+              </button>
             </div>
           </div>
-          <div className="shrink-0">
-            <button
-              type="button"
-              onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(ev.id); }}
-              className="t-11 text-muted hover:text-danger transition px-2 py-1 rounded-btn hover:bg-surface-2"
-              aria-label={`Delete ${ev.name}`}
-            >
-              Delete
-            </button>
+
+          {/* The countdown — a FIGURE, not a picture.
+
+              The card used to punch a row of little holes along its
+              foot, forty of them when the event was months away.
+              They read as noise, they ran the width of the card,
+              and they pushed the countdown figure into the far
+              corner where nothing else was.
+
+              Now the card reads as a stack on the left: the NAME,
+              the DATE under it, and the DAYS TO GO under that —
+              three lines descending from the title, which is how a
+              person reads a name, a date and a countdown. The
+              status rides with the countdown. */}
+          <div className="event-card__count">
+            <span className={countClass}>{days === 0 ? 'Today' : Math.abs(days)}</span>
+            <span className="event-card__countk">{days >= 0 ? 'days to go' : 'days past'}</span>
+            <span className={statusClass}>{statusText}</span>
           </div>
         </div>
 
-        {/* The money — the fare. */}
+        {/* ── SECTION TWO — the fare ── */}
         <div className="event-card__figures">
           <div className="event-card__fig">
             <span className="event-card__figk">Total</span>
@@ -262,27 +283,6 @@ function EventPlanCard({
           <div className="event-card__fig">
             <span className="event-card__figk">Still to pay</span>
             <span className="event-card__fign event-card__fign--accent">{fmtBDT(ledger.left)}</span>
-          </div>
-        </div>
-
-        <div className={statusClass}>{statusText}</div>
-
-        {/* The countdown, punched into the card's foot. */}
-        <div className="event-card__punch">
-          <div className="event-card__holes" aria-hidden>
-            {Array.from({ length: Math.max(1, Math.min(days > 0 ? days : 1, 40)) }).map((_, i, arr) => (
-              <span
-                key={i}
-                className={[
-                  'event-card__hole',
-                  i === arr.length - 1 && days > 0 ? 'event-card__hole--last' : '',
-                ].join(' ')}
-              />
-            ))}
-          </div>
-          <div className="event-card__count">
-            <span className={countClass}>{days === 0 ? 'Today' : Math.abs(days)}</span>
-            <span className="event-card__countk">{days >= 0 ? 'days to go' : 'days past'}</span>
           </div>
         </div>
       </Link>
