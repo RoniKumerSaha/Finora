@@ -1,22 +1,37 @@
 /**
- * EventPlanDetailScreen — single event plan with timeline cascade.
+ * EventPlanDetailScreen — one event, as a travel ticket.
  *
- * Visual target: docs/ux-designs/ux-finora-2026-08-17-month-planner/
- * .working-events/option-C-timeline.html — generic timeline + cascade
- * cards. Each category has its own dueDate chip; the left rail shows
- * the upcoming paint-by-numbers.
+ * Visual target: scratchpad/demo-event-2-postcard.html (the Postcard),
+ * ported to the app's own document family.
  *
- * 2026-08-17 polish: category editor moved into a modal pop-up (mirror
- * of Month Planner's JarEditorModal). 4-step colour ramp + frosted
- * pills applied to category cards. Summary strip recoloured to match
- * the Month Planner's status-driven treatment.
+ * THE IDEA
+ * An event is a journey you take once, so the sheet is a TRAVEL
+ * TICKET: a card with a perforated stub torn off along the right
+ * edge.
  *
- * 2026-08-31 polish: Reset / Save plan moved off the top summary strip
- * into a sticky-bottom bar. The status dot + summary pills (Allocated /
- * Paid / Days to go) stay at the top — they're information the user
- * scans — but the actions now live where the user actually finishes
- * their work, so they don't have to scroll back up after editing a
- * category.
+ *   · The BODY is the itinerary — the costs, in date order, each
+ *     with its date stamped like a corner mark on a docket.
+ *   · The STUB is the money — the total, what is still to pay, and
+ *     the one closing sentence, printed where a ticket prints its
+ *     fare. Tear it off and you have the receipt.
+ *   · The countdown is a PUNCHED HOLE: one hole per day, the last
+ *     one lit. A countdown you can count with your eyes.
+ *
+ * Two rules the whole sheet obeys:
+ *
+ *   1. EVERY MONEY FIGURE LANDS ON ONE RIGHT EDGE. The row verbs
+ *      float OVER that edge, so they can never push the numbers
+ *      sideways.
+ *   2. NOTHING IS TYPED TWICE. The dates, the urgency, the totals,
+ *      the "next up" flag — all derived. The user only ever types a
+ *      number or a name; everything else is computed from the store.
+ *
+ * 2026-12-01: the old screen had a two-column layout — a Timeline
+ * rail on the left and a stack of category cards on the right. The
+ * timeline repeated what the cards already said (each category's
+ * date appeared twice), and the cards buried the one number the
+ * user came for: what is still to pay. One sheet, one right edge,
+ * one answer.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -24,33 +39,160 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useStore } from '../domain/store';
 import * as plans from '../domain/plans';
 import { fmtBDT, fmtDate, fmtDateShort, clampNonNegative } from '../lib/format';
-import { daysBetween, today } from '../domain/math';
 import { Button } from '../components/Button';
 import { Field, Input } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
 import { EmojiPicker } from '../components/planner/EmojiPicker';
 import { PresetEventCategories } from '../components/planner/PresetEventCategories';
-import { formatPct, pctOf, categoryFillStatus, CATEGORY_FILL } from '../components/planner/jarVisuals';
 import { categorySpent } from '../domain/plans';
-import { ProgressBar } from '../components/ProgressBar';
-import { Warn } from '../components/icons/Icons';
 import { uid } from '../domain/ids';
 import type { PlanCategory, PlanItem } from '../domain/types';
 
 type EventCategory = PlanCategory & { items: PlanItem[]; dueDate?: string };
 
-type MarkKind = 'overdue' | 'due' | 'paid' | 'future' | 'undated' | 'event';
-type CategoryFill = 'empty' | 'blue' | 'cyan' | 'green' | 'orange';
-interface Mark {
-  id: string;
-  date: string;          // ISO; '' for undated marks
-  label: string;
-  emoji: string;
-  kind: MarkKind;        // date-based hint, used for the secondary label
-  /** 3-step category palette: blue / green / red. Drives the dot
-   *  colour so the timeline matches the category cards. */
-  fill: CategoryFill;
+/* ── Icons ─────────────────────────────────────────────────────────── */
+
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden>
+      <path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" />
+      <circle cx="8" cy="8" r="2.1" />
+    </svg>
+  );
 }
+
+function CrossIcon() {
+  return (
+    <svg viewBox="0 0 14 14" aria-hidden>
+      <path d="M3 3 L11 11 M11 3 L3 11" strokeWidth="2" />
+    </svg>
+  );
+}
+
+function CaretIcon() {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden>
+      <path d="M4 2 L8 6 L4 10" />
+    </svg>
+  );
+}
+
+function TickIcon() {
+  return (
+    <svg viewBox="0 0 12 12" aria-hidden>
+      <path d="M2 6 L4.6 8.6 L10 3.2" />
+    </svg>
+  );
+}
+
+/**
+ * The plus glyph.
+ *
+ * The Month Planner's "Add Field" row draws the same mark at the
+ * same weight (`MonthPlanScreen.tsx:306`), so "add one more of
+ * these" looks the same on both sheets.
+ */
+function PlusIcon() {
+  return (
+    <svg viewBox="0 0 14 14" aria-hidden>
+      <path d="M7 1.5 V12.5 M1.5 7 H12.5" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
+ * The save glyph — a tick.
+ *
+ * The Month Planner's ledger rows already end in a tick-and-cross
+ * pair (`MonthPlanScreen.tsx:361` and `:604`), and the event sheet's
+ * own row verbs are the eye and the ✕. Using the SAME pair here
+ * means the app has one vocabulary for "keep this" and "throw this
+ * away", learned once on the plan sheet and reused on the event
+ * sheet without the user having to work it out again.
+ */
+function SaveIcon() {
+  return (
+    <svg viewBox="0 0 12 12" fill="none" aria-hidden>
+      <path d="M2 6 L5 9 L10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * The delete glyph — a cross.
+ *
+ * The Month Planner's row ✕ (`:604`), the event sheet's row ✕, and
+ * this one are the same shape at the same weight, so "this goes
+ * away" looks the same everywhere it appears.
+ */
+function TrashIcon() {
+  return (
+    <svg viewBox="0 0 14 14" fill="none" aria-hidden>
+      <path d="M3 3 L11 11 M11 3 L3 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/* ── The serial number ────────────────────────────────────────────── */
+
+/**
+ * The ticket's serial — "EV-2026-03". Built from the event's date
+ * so it reads like a ticket number rather than a database id. The
+ * plan's own id is deliberately NOT shown: it's an implementation
+ * detail, and the sheet already prints the date in two places.
+ */
+function eventSerial(eventDate: string): string {
+  const y = eventDate.slice(0, 4);
+  const m = eventDate.slice(5, 7);
+  return `EV-${y}-${m}`;
+}
+
+/* ── The date stamp's parts ───────────────────────────────────────── */
+
+/**
+ * The date stamp is a CORNER STAMP — the day over the month, both
+ * computed, never typed. `tone` carries the urgency so the stamp's
+ * own border and ink can change with it.
+ *
+ * The urgency phrase lives under the row's name, not in the stamp —
+ * the stamp is a date; the phrase is a judgement.
+ */
+interface StampParts {
+  day: string;
+  month: string;
+  urgency: string;
+  tone: 'none' | 'soon' | 'past' | 'done' | 'aside';
+}
+
+function stampParts(row: plans.EventLedgerRow): StampParts {
+  const iso = row.cat.dueDate;
+  if (!iso) {
+    /* The stamp is 58px wide — "No date" does not fit inside it and
+       used to run over the box's edge. The urgency line under the
+       name already says "No due date", so the stamp shows a single
+       dash and nothing is lost. */
+    return { day: '—', month: '', urgency: 'No due date', tone: 'none' };
+  }
+  const d = new Date(iso + 'T00:00:00Z');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[d.getUTCMonth()];
+
+  if (row.aside) return { day, month, urgency: 'Set aside', tone: 'aside' };
+  if (row.settled) return { day, month, urgency: 'Paid in full', tone: 'done' };
+  if (row.dueIn === null) return { day, month, urgency: 'No due date', tone: 'none' };
+  if (row.dueIn < 0) {
+    const n = Math.abs(row.dueIn);
+    return { day, month, urgency: `${n} day${n === 1 ? '' : 's'} overdue`, tone: 'past' };
+  }
+  if (row.dueIn === 0) return { day, month, urgency: 'Due today', tone: 'soon' };
+  if (row.dueIn <= 7) {
+    return { day, month, urgency: `In ${row.dueIn} day${row.dueIn === 1 ? '' : 's'}`, tone: 'soon' };
+  }
+  return { day, month, urgency: `In ${row.dueIn} days`, tone: 'none' };
+}
+
+/* ── The screen ────────────────────────────────────────────────────── */
 
 export function EventPlanDetailScreen() {
   const { id } = useParams<{ id: string }>();
@@ -60,14 +202,17 @@ export function EventPlanDetailScreen() {
   const updateEvent = useStore(s => s.updateEventPlan);
   const updateCategory = useStore(s => s.updateEventCategory);
   const removeCategory = useStore(s => s.removeEventCategory);
+  const setAside = useStore(s => s.setEventCategoryAside);
   const addItem = useStore(s => s.addEventItem);
   const updateItem = useStore(s => s.updateEventItem);
   const removeItem = useStore(s => s.removeEventItem);
   const showBanner = useStore(s => s.showBanner);
+  const showToast = useStore(s => s.showToast);
 
   const [selectedCatId, setSelectedCatId] = useState<string | null>(null);
   const [newCatDraft, setNewCatDraft] = useState<{ emoji: string; name: string; dueDate: string } | null>(null);
   const [editingEvent, setEditingEvent] = useState(false);
+  const [openRows, setOpenRows] = useState<Record<string, boolean>>({});
   const { confirm, dialog: confirmDialog } = useConfirm();
 
   const plan = id ? plans.getEventPlan(state, id) : undefined;
@@ -81,75 +226,21 @@ export function EventPlanDetailScreen() {
     );
   }
 
-  const summary = plans.summariseEventPlan(plan);
-  const todayISO = today().toISOString().slice(0, 10);
-  const daysToGo = daysBetween(todayISO, plan.eventDate);
+  // Captured into a local so the closures below (which run after the
+  // narrowing above) keep the narrowed type.
+  const ev = plan;
+  const ledger = useMemo(() => plans.summariseEventLedger(ev), [ev]);
+  const daysToGo = ledger.daysToEvent;
 
-  // Build the timeline marks. Every category shows up; without a
-  // dueDate it becomes an "undated" mark at the bottom (sorted last).
-  // Previously we filtered out undated categories entirely, which made
-  // the timeline feel stale whenever the user added a category but
-  // hadn't picked a date yet.
-  //
-  // Each mark carries TWO statuses:
-  //   - `kind` — date-based hint (paid/overdue/due/future/undated) shown
-  //     as the small secondary label below the name.
-  //   - `fill` — category palette colour (blue/green/red) used for the
-  //     dot so the timeline mirrors the category card.
-  //
-  // Sort order is shared with the right-column category cards: dated
-  // ASC by dueDate, undated categories grouped last. Without this
-  // shared order, the timeline rail and the cards column would diverge
-  // whenever categories were added out of date order, and the rail's
-  // dots would no longer line up with their corresponding cards.
-  const sortedCategories = useMemo(() => {
-    const dated = plan.categories.filter(c => c.dueDate);
-    const undated = plan.categories.filter(c => !c.dueDate);
-    dated.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+  /* The rows, in DATE ORDER. Dated rows first (soonest first),
+     undated last — the itinerary reads forward in time, and a row
+     with no date has nowhere to sit in the sequence. */
+  const rows = useMemo(() => {
+    const dated = ledger.rows.filter(r => r.dueIn !== null);
+    const undated = ledger.rows.filter(r => r.dueIn === null);
+    dated.sort((a, b) => (a.cat.dueDate ?? '').localeCompare(b.cat.dueDate ?? ''));
     return [...dated, ...undated];
-  }, [plan.categories]);
-
-  const marks = useMemo<Mark[]>(() => {
-    const items: Mark[] = [];
-    for (const cat of sortedCategories) {
-      const spent = categorySpent(cat);
-      const budget = Number(cat.budget) || 0;
-      const pct = pctOf(spent, budget);
-      const overflow = budget > 0 && spent > budget;
-      // Paid dominates over budget: when every line item is checked,
-      // the category is "done" no matter what the budget ratio says,
-      // so the timeline dot turns green to celebrate.
-      const paid = cat.items.length > 0 && cat.items.every(i => i.done);
-      const fill = paid ? 'green' : categoryFillStatus(pct, overflow, budget);
-      if (cat.dueDate) {
-        const days = daysBetween(todayISO, cat.dueDate);
-        const kind: MarkKind = paid
-          ? 'paid'
-          : days < 0
-            ? 'overdue'
-            : days <= 7
-              ? 'due'
-              : 'future';
-        items.push({ id: cat.id, date: cat.dueDate, label: cat.name, emoji: cat.emoji, kind, fill });
-      } else {
-        items.push({ id: cat.id, date: '', label: cat.name, emoji: cat.emoji, kind: 'undated', fill });
-      }
-    }
-    // The event itself is the parent anchor — always rendered first
-    // (top of the timeline). Categories then follow sorted by date
-    // ASC, with undated categories grouped at the bottom.
-    const allPaid = plan.categories.length > 0
-      && plan.categories.every(c => c.items.length > 0 && c.items.every(i => i.done));
-    const eventMark: Mark = {
-      id: '__event',
-      date: plan.eventDate,
-      label: plan.name,
-      emoji: plan.emoji || '📅',
-      kind: 'event',
-      fill: allPaid ? 'green' : 'empty',
-    };
-    return [eventMark, ...items];
-  }, [sortedCategories, plan.eventDate, plan.name, plan.emoji, todayISO]);
+  }, [ledger.rows]);
 
   function startNewCategory() {
     setNewCatDraft({ emoji: '🏨', name: '', dueDate: '' });
@@ -172,14 +263,29 @@ export function EventPlanDetailScreen() {
       budget: 0,
       planned: 0,
       dueDate: newCatDraft.dueDate || undefined,
-      tone: plans.PLAN_TONES[(plan?.categories.length ?? 0) % plans.PLAN_TONES.length],
+      tone: plans.PLAN_TONES[(ev.categories.length ?? 0) % plans.PLAN_TONES.length],
     }, [defaultItem]);
     setNewCatDraft(null);
   }
 
+  async function removeRow(cat: EventCategory) {
+    const ok = await confirm({
+      title: `Delete ${cat.name}?`,
+      body: 'The category and every line item inside it will be removed from this event.',
+      dangerText: 'This can’t be undone — any amounts you typed are lost.',
+      confirmLabel: 'Delete category',
+      danger: true,
+    });
+    if (!ok) return;
+    removeCategory(ev.id, cat.id);
+    setSelectedCatId(null);
+  }
+
   const selectedCat = selectedCatId
-    ? plan.categories.find(c => c.id === selectedCatId) ?? null
+    ? ev.categories.find(c => c.id === selectedCatId) ?? null
     : null;
+
+  const serial = eventSerial(ev.eventDate);
 
   return (
     <div className="flex flex-col gap-5 max-w-6xl w-full">
@@ -193,296 +299,190 @@ export function EventPlanDetailScreen() {
           className="text-muted t-13 hover:text-ink transition"
         >{'\u2190'} Events</button>
       </div>
-      <div className="flex flex-wrap items-center gap-4">
-        <span
-          aria-hidden
-          className="w-10 h-10 rounded-input inline-flex items-center justify-center shrink-0 bg-surface-2 text-muted"
-        ><span className="t-22 leading-none">{plan.emoji || '📅'}</span></span>
-        <div className="flex-1 min-w-0">
-          <h1 className="heading h1-screen truncate">{plan.name}</h1>
-          <div className="text-muted t-12 mt-1">
-            {fmtDate(plan.eventDate)} ·{' '}
-            {summary.budget > 0
-              ? <><span className="text-ink font-semibold">{fmtBDT(summary.budget)}</span> total (sum of categories)</>
-              : <>No budget yet — add categories to set one</>}
-          </div>
-        </div>
-        <div className="flex items-center gap-3">
-          <div
-            className="text-right"
-            title={daysToGo >= 0 ? 'Days until the event' : 'Days since the event'}
-          >
-            <div className="label">
-              {daysToGo >= 0 ? 'Days to go' : 'Days ago'}
+
+      {/* ═══════════════════════════════════════════════════════════
+          THE TICKET
+          ═══════════════════════════════════════════════════════════ */}
+      <div className="event-ticket">
+        {/* ── The body — the itinerary ─────────────────────────── */}
+        <div className="event-ticket__body">
+          <div className="event-ticket__head">
+            <div style={{ minWidth: 0 }}>
+              <div className="event-ticket__name">{ev.name}</div>
+              <div className="event-ticket__serial">Ticket No. {serial}</div>
+              <div className="event-ticket__when">
+                {fmtDate(ev.eventDate)} · {ev.emoji || '📅'}
+              </div>
             </div>
-            <div className="text-primary font-bold t-22 tabular leading-none mt-1">{Math.abs(daysToGo)}</div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setEditingEvent(true)}
-            aria-label="Edit event details"
-            title="Edit event details"
-            className="w-9 h-9 rounded-full inline-flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
-          >
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
-              <path d="M2 12 L2 10 L10 2 L12 4 L4 12 Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
-              <path d="M8.5 3.5 L10.5 5.5" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-          </button>
-        </div>
-      </div>
-
-      {/* Summary strip — Allocated / Paid / Days to go. The previous
-          "Unsaved changes / Saved" status dot was removed because every
-          mutation auto-persists (see `runPlan` in store.ts), so there
-          is no dirty state to surface. */}
-      <div className="card flex flex-wrap items-center gap-3 sm:gap-5 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-1">
-          {(() => {
-            const pct = pctOf(summary.planned, summary.budget);
-            const overflow = summary.budget > 0 && summary.planned > summary.budget;
-            const cStatus = categoryFillStatus(pct, overflow, summary.budget);
-            const spentColor = CATEGORY_FILL[cStatus].color;
-            const planned = summary.planned || 0;
-            const paid = summary.paidSoFar;
-            const paidColor = planned <= 0
-              ? 'var(--muted)'
-              : paid >= planned
-                ? 'var(--success)'
-                : paid === 0
-                  ? 'var(--danger)'
-                  : 'var(--warn)';
-            return (
-              <>
-                <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-pill" style={{
-                  background: 'var(--summary-pill-bg)',
-                  border: '1px solid var(--summary-pill-border)',
-                }}>
-                  <span className="label-sm">Allocated</span>
-                  <span className="font-bold t-15 tabular" style={{ color: spentColor }}>{fmtBDT(summary.planned)}</span>
-                  <span className="t-12 text-muted">/ {fmtBDT(summary.budget)}</span>
-                </span>
-                <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-pill" style={{
-                  background: 'var(--summary-pill-bg)',
-                  border: '1px solid var(--summary-pill-border)',
-                }}>
-                  <span className="label-sm">Paid</span>
-                  <span className="font-bold t-15 tabular" style={{ color: paidColor }}>{fmtBDT(paid)}</span>
-                </span>
-                <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-pill" style={{
-                  background: 'var(--summary-pill-bg)',
-                  border: '1px solid var(--summary-pill-border)',
-                }}>
-                  <span className="label-sm">
-                    {daysToGo >= 0 ? 'Days to go' : 'Days ago'}
-                  </span>
-                  <span className="font-bold t-15 tabular text-primary">{Math.abs(daysToGo)}</span>
-                </span>
-              </>
-            );
-          })()}
-        </div>
-      </div>
-
-      {(() => {
-        // "Event completed" fires when there's at least one category and
-        // every line item across every category is checked. Empty
-        // plans (no categories yet) don't trigger — the user hasn't
-        // actually completed anything.
-        const hasCats = plan.categories.length > 0;
-        const allPaid = hasCats && plan.categories.every(c =>
-          c.items.length > 0 && c.items.every(i => i.done),
-        );
-        if (!allPaid) return null;
-        return (
-          <div
-            className="card flex flex-wrap items-center gap-4 px-5 py-4"
-            style={{
-              background: 'var(--success-callout-bg)',
-              border: '1px solid var(--success)',
-              boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--success) 35%, transparent)',
-            }}
-          >
             <div className="flex items-center gap-3">
-              <span
-                aria-hidden
-                className="w-10 h-10 rounded-input inline-flex items-center justify-center shrink-0 bg-surface-2 text-muted"
-              ><span aria-hidden>🎉</span></span>
-              <div>
-                <div className="font-bold t-15 text-ink leading-tight">Event completed</div>
-                <div className="t-12 text-muted mt-0.5">
-                  Every line item is paid. {plan.name} is wrapped up.
-                </div>
+              <div className={[
+                'event-ticket__stamp',
+                daysToGo >= 0 ? 'event-ticket__stamp--open' : '',
+              ].join(' ')}
+              >
+                {/* The stamp names the thing, not the journey. It used
+                    to read "Boarding" / "Landed", which is a travel
+                    metaphor — and this planner also does weddings,
+                    Eids and project launches. "Event" fits all of
+                    them; "Today" still marks the day itself. */}
+                {daysToGo === 0 ? 'Today' : 'Event'}
               </div>
-            </div>
-            <div className="flex items-center gap-5 ml-auto">
-              <div className="flex flex-col items-end">
-                <div className="label-sm">Spent</div>
-                <div className="font-bold t-18 tabular text-ink leading-tight">{fmtBDT(summary.planned)}</div>
-              </div>
-              <div className="flex flex-col items-end">
-                <div className="label-sm">Paid</div>
-                <div className="font-bold t-18 tabular leading-tight" style={{ color: 'var(--success-title)' }}>
-                  {fmtBDT(summary.paidSoFar)}
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setEditingEvent(true)}
+                aria-label="Edit event details"
+                title="Edit event details"
+                className="w-9 h-9 rounded-full inline-flex items-center justify-center text-muted hover:text-ink hover:bg-surface-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 shrink-0"
+              >
+                <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden>
+                  <path d="M2 12 L2 10 L10 2 L12 4 L4 12 Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                  <path d="M8.5 3.5 L10.5 5.5" stroke="currentColor" strokeWidth="1.5" />
+                </svg>
+              </button>
             </div>
           </div>
-        );
-      })()}
 
-      {(() => {
-        // Over-budget banner — fires when the total across all
-        // categories either exceeds the event budget (allocated) or
-        // already exceeds it via paid amounts (spent). We split the
-        // two because they suggest different user actions:
-        //   - allocated > budget: trim estimates, lower an amount,
-        //                          or raise the budget.
-        //   - paid    > budget: this has already left the wallet;
-        //                          the budget was simply too low —
-        //                          acknowledge, don't panic.
-        // Skipped when the budget is 0 (no budget set, so nothing to
-        // overflow against) and when everything is paid cleanly.
-        const allocatedOver = summary.budget > 0 && summary.planned > summary.budget;
-        const paidOver = summary.budget > 0 && summary.paidSoFar > summary.budget;
-        if (!allocatedOver && !paidOver) return null;
-        const headline = paidOver
-          ? 'Paid past the budget'
-          : 'Categories sum past the budget';
-        const message = paidOver
-          ? `You've already paid ${fmtBDT(summary.paidSoFar)} — ${fmtBDT(summary.paidSoFar - summary.budget)} over the ${fmtBDT(summary.budget)} total. Either raise a category budget or accept the overrun.`
-          : `Your categories add up to ${fmtBDT(summary.planned)} — ${fmtBDT(summary.planned - summary.budget)} over the ${fmtBDT(summary.budget)} total. Trim an amount, drop a line item, or raise a category budget.`;
-        const overflow = summary.budget > 0 && summary.planned > summary.budget ? summary.planned - summary.budget : summary.paidSoFar - summary.budget;
-        return (
-          <div
-            className="card flex flex-wrap items-center gap-4 px-5 py-4"
-            style={{
-              background: 'var(--danger-callout-bg)',
-              border: '1px solid var(--danger)',
-              boxShadow: 'inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent)',
-            }}
-          >
-            <div className="flex items-center gap-3">
-              <span
-                aria-hidden
-                className="w-9 h-9 rounded-full inline-flex items-center justify-center t-18 shrink-0"
-                style={{
-                  background: 'color-mix(in srgb, var(--danger) 18%, transparent)',
-                  color: 'var(--danger-title)',
+          {/* ── The itinerary ─────────────────────────────────── */}
+          <div className="event-itin">
+            {rows.length === 0 && (
+              <div className="t-12 text-muted" style={{ fontSize: 'var(--r-12)' }}>
+                No costs yet — add one below, or pick a preset kit.
+              </div>
+            )}
+
+            {rows.map(row => (
+              <ItineraryRow
+                key={row.cat.id}
+                row={row}
+                isNext={ledger.next?.cat.id === row.cat.id}
+                open={!!openRows[row.cat.id]}
+                onToggleOpen={() => setOpenRows(o => ({ ...o, [row.cat.id]: !o[row.cat.id] }))}
+                onOpenEditor={() => { setSelectedCatId(row.cat.id); setNewCatDraft(null); }}
+                onToggleAside={() => setAside(ev.id, row.cat.id, !row.aside)}
+                onRemove={() => removeRow(row.cat as EventCategory)}
+                onToggleItem={itemId => {
+                  const item = row.cat.items.find(i => i.id === itemId);
+                  if (!item) return;
+                  updateItem(ev.id, row.cat.id, itemId, { done: !item.done });
                 }}
-              ><Warn className="w-5 h-5" /></span>
-              <div>
-                <div className="font-bold t-15 text-ink leading-tight">{headline}</div>
-                <div className="t-12 text-muted mt-0.5 max-w-[60ch]">
-                  {message}
-                </div>
-              </div>
+                onEditItemAmount={(itemId, amount) => {
+                  updateItem(ev.id, row.cat.id, itemId, { amount });
+                }}
+                onEditItemLabel={(itemId, label) => {
+                  updateItem(ev.id, row.cat.id, itemId, { label });
+                }}
+                onAddItem={item => addItem(ev.id, row.cat.id, item)}
+                onSaveItem={itemId => {
+                  /* The save commits the edit. The fields already
+                     write through on every keystroke, so by the time
+                     the save is pressed the store holds the truth —
+                     the button is the user's EXPLICIT confirmation
+                     that they are done with this line, and it is
+                     where the confirmation lands. */
+                  const item = row.cat.items.find(i => i.id === itemId);
+                  if (!item) return;
+                  showToast({
+                    kind: 'success',
+                    what: `Saved “${item.label || 'sub-item'}”`,
+                  });
+                }}
+                onRemoveItem={itemId => {
+                  const item = row.cat.items.find(i => i.id === itemId);
+                  if (!item) return;
+                  removeItem(ev.id, row.cat.id, itemId);
+                  showToast({
+                    kind: 'success',
+                    what: `Deleted “${item.label || 'sub-item'}”`,
+                  });
+                }}
+              />
+            ))}
+
+            {newCatDraft ? (
+              <NewCategoryCard
+                draft={newCatDraft}
+                onChange={setNewCatDraft}
+                onSave={commitNewCategory}
+                onCancel={() => setNewCatDraft(null)}
+              />
+            ) : (
+              <button type="button" onClick={startNewCategory} className="event-add">
+                <span className="event-add__plus"><PlusIcon /></span>
+                <span className="event-add__t">Add a cost</span>
+              </button>
+            )}
+          </div>
+
+          {/* Preset categories panel — kit-aware starter library. It
+              sits UNDER the ticket because it is a starting tool, not
+              a working surface: the ticket is where the user plans,
+              the presets are where the user begins. */}
+          <div className="mt-5">
+            <PresetEventCategories plan={plan} />
+          </div>
+        </div>
+
+        {/* ── The stub — the money, torn off along the perforation ─ */}
+        <div className="event-ticket__stub">
+          <div className="event-punch">
+            <div className="event-punch__k">
+              {daysToGo >= 0 ? 'Days to go' : 'Days past'}
             </div>
-            <div className="flex items-center gap-5 ml-auto">
-              <div className="flex flex-col items-end">
-                <div className="label-sm">Budget</div>
-                <div className="font-bold t-18 tabular text-ink leading-tight">{fmtBDT(summary.budget)}</div>
-              </div>
-              <div className="flex flex-col items-end">
-                <div className="label-sm">Allocated</div>
-                <div className="font-bold t-18 tabular leading-tight" style={{ color: 'var(--danger-title)' }}>
-                  {fmtBDT(summary.planned)}
-                </div>
-              </div>
-              <div className="flex flex-col items-end">
-                <div className="label-sm">Over by</div>
-                <div className="font-bold t-18 tabular leading-tight" style={{ color: 'var(--danger-title)' }}>
-                  {fmtBDT(overflow)}
-                </div>
-              </div>
+            <PunchGrid days={daysToGo} />
+            <div className={[
+              'event-punch__n',
+              daysToGo > 0 && daysToGo <= 7 ? 'event-punch__n--soon'
+                : daysToGo > 0 ? '' : daysToGo === 0 ? 'event-punch__n--now' : 'event-punch__n--past',
+            ].join(' ')}
+            >
+              {daysToGo === 0 ? 'Today' : Math.abs(daysToGo)}
+            </div>
+            <div className="event-punch__w">
+              {daysToGo > 0 ? 'days to go' : daysToGo === 0 ? 'the day is here' : 'days past'}
             </div>
           </div>
-        );
-      })()}
 
-      <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-6">
-        <Timeline
-          marks={marks}
-          todayISO={todayISO}
-          eventLabel={daysToGo >= 0 ? 'Timeline' : 'Timeline (past)'}
-        />
+          <div style={{ marginTop: 22 }}>
+            <div className="event-stubrow">
+              <span className="event-stubrow__k">Total</span>
+              <span className="event-stubrow__n">{fmtBDT(ledger.total)}</span>
+            </div>
+            <div className="event-stubrow">
+              <span className="event-stubrow__k">Paid</span>
+              <span className="event-stubrow__n">{fmtBDT(ledger.paid)}</span>
+            </div>
+            <div className="event-stubrow event-stubrow--big">
+              <span className="event-stubrow__k">Still to pay</span>
+              <span className="event-stubrow__n">{fmtBDT(ledger.left)}</span>
+            </div>
+          </div>
 
-        <div className="flex flex-col gap-3">
-          {/* Preset categories panel — kit-aware starter library. Sits
-              at the top of the column so it's the first affordance the
-              user sees for "what should I add to this event?". Auto-
-              collapses once categories exist; user re-opens with
-              "Browse presets". Dates are seeded relative to the event
-              date so the timeline populates immediately. */}
-          <PresetEventCategories plan={plan} />
+          <StubNote ledger={ledger} daysToGo={daysToGo} />
 
-          {sortedCategories.map((c, idx) => (
-            <CategoryCard
-              key={c.id}
-              cat={c}
-              todayISO={todayISO}
-              animationDelay={120 + idx * 90}
-              onSelect={() => { setSelectedCatId(c.id); setNewCatDraft(null); }}
-            />
-          ))}
-
-          {newCatDraft ? (
-            <NewCategoryCard
-              draft={newCatDraft}
-              onChange={setNewCatDraft}
-              onSave={commitNewCategory}
-              onCancel={() => setNewCatDraft(null)}
-            />
-          ) : (
-            <button
-              type="button"
-              onClick={startNewCategory}
-              className="card-flat border border-dashed border-border rounded-card bg-transparent text-muted t-13 font-semibold p-6 hover:border-primary hover:text-primary transition"
-            >
-              + New category
-            </button>
-          )}
+          <div className="event-stubfoot">
+            <span>Finora · {serial}</span>
+            <span>{fmtDateShort(ev.eventDate)} {ev.eventDate.slice(0, 4)}</span>
+          </div>
         </div>
-      </div>
-
-      <div className="t-12 text-muted text-center">
-        ⓘ Tap a category card to edit it in a pop-up. Use <b className="text-ink">Browse presets</b> above to drop in starter categories. Every edit saves automatically.
       </div>
 
       {selectedCat && (
         <CategoryEditorModal
           cat={selectedCat}
-          onUpdate={patch => updateCategory(plan.id, selectedCat.id, patch)}
-          onRemove={async () => {
-            // Single delete entry point from inside the modal — the
-            // "Delete category" button at the bottom of the modal
-            // triggers this. Confirm before nuking — it's the only
-            // way to lose the category + every line item it owns, so
-            // one extra click is worth the safety. Stay on the event
-            // page after delete (no navigation away).
-            const ok = await confirm({
-              title: `Delete ${selectedCat.name}?`,
-              body: 'The category and every line item inside it will be removed from this event.',
-              dangerText: 'This can\u2019t be undone — any amounts you typed are lost.',
-              confirmLabel: 'Delete category',
-              danger: true,
-            });
-            if (!ok) return;
-            removeCategory(plan.id, selectedCat.id);
-            setSelectedCatId(null);
-          }}
-          onAddItem={item => addItem(plan.id, selectedCat.id, item)}
-          onUpdateItem={(itemId, patch) => updateItem(plan.id, selectedCat.id, itemId, patch)}
-          onRemoveItem={itemId => removeItem(plan.id, selectedCat.id, itemId)}
+          onUpdate={patch => updateCategory(ev.id, selectedCat.id, patch)}
+          onRemove={() => removeRow(selectedCat)}
+          onAddItem={item => addItem(ev.id, selectedCat.id, item)}
+          onUpdateItem={(itemId, patch) => updateItem(ev.id, selectedCat.id, itemId, patch)}
+          onRemoveItem={itemId => removeItem(ev.id, selectedCat.id, itemId)}
           onClose={() => setSelectedCatId(null)}
         />
       )}
 
       {editingEvent && (
         <EditEventModal
-          initialDate={plan.eventDate}
+          initialDate={ev.eventDate}
           onCommit={({ eventDate }) => {
-            if (eventDate !== plan.eventDate) updateEvent(plan.id, { eventDate });
+            if (eventDate !== ev.eventDate) updateEvent(ev.id, { eventDate });
             setEditingEvent(false);
           }}
           onCancel={() => setEditingEvent(false)}
@@ -493,238 +493,529 @@ export function EventPlanDetailScreen() {
   );
 }
 
-/* ── Sub-components ──────────────────────────────────────────────── */
+/* ── The punched countdown ────────────────────────────────────────── */
 
-function Timeline({ marks, todayISO, eventLabel }: { marks: Mark[]; todayISO: string; eventLabel: string }) {
-  // Header text reflects whether the event date is past or upcoming.
-  // The timeline itself renders the event as the parent anchor at the
-  // top, followed by dated categories ASC and undated categories last.
-  //
-  // Rail alignment: every marker sits in a fixed 26px-wide slot, so
-  // the vertical line at left-[13px] of the *rows container* (not the
-  // card — the card has padding that would offset it) passes through
-  // the centre of every shape — circles, squares, dashed rings —
-  // without shifting.
+/**
+ * One hole per day, punched out of the ticket. The LAST hole is lit
+ * — that is the day.
+ *
+ * Thirty holes is a lot, so they wrap into rows (the grid is ten
+ * across). A past event gets a single hole: the day has come and
+ * gone, and punching thirty holes for it would be a lie.
+ */
+function PunchGrid({ days }: { days: number }) {
+  if (days < 0) {
+    return (
+      <div className="event-punch__grid" aria-hidden>
+        <span className="event-punch__h event-punch__h--last" />
+      </div>
+    );
+  }
+  const n = Math.max(1, Math.min(days, 120));
+  const holes = [];
+  for (let i = 0; i < n; i++) {
+    holes.push(
+      <span
+        key={i}
+        className={[
+          'event-punch__h',
+          i === n - 1 ? 'event-punch__h--last' : '',
+        ].join(' ')}
+      />,
+    );
+  }
+  return <div className="event-punch__grid" aria-hidden>{holes}</div>;
+}
+
+/* ── The closing sentence ─────────────────────────────────────────── */
+
+/**
+ * The ONE sentence the sheet ends with. The old screen ended with a
+ * percentage and a bar; the sheet already shows what is settled, so
+ * the bar is gone and what is left is the sentence the user actually
+ * wanted: how much, across how many, and what is due next.
+ *
+ * A cost that is already late is OVERDUE and says so in red. It is
+ * never the "next up" — "next up" means next, not late.
+ */
+function StubNote({ ledger, daysToGo }: { ledger: plans.EventLedgerSummary; daysToGo: number }) {
+  const overdue = ledger.rows.filter(r => !r.aside && !r.settled && r.dueIn !== null && r.dueIn < 0);
+
+  let cls = 'event-stubnote';
+  let body: React.ReactNode;
+
+  if (ledger.total > 0 && ledger.left <= 0) {
+    body = (
+      <>
+        Everything is paid. <b>{fmtBDT(ledger.total)}</b> settled,{' '}
+        <b>{daysToGo > 0 ? `${daysToGo} days to go` : daysToGo === 0 ? 'the day is here' : 'the day has passed'}.</b>
+      </>
+    );
+  } else if (overdue.length > 0) {
+    cls += ' event-stubnote--past';
+    body = (
+      <>
+        <b>{fmtBDT(ledger.left)}</b> still to pay, and{' '}
+        <b>{overdue.length}</b> cost{overdue.length === 1 ? ' is' : 's are'} overdue —{' '}
+        {overdue.map(r => r.cat.name).join(', ')}.
+      </>
+    );
+  } else if (ledger.next) {
+    cls += ' event-stubnote--warn';
+    const n = ledger.openCount;
+    body = (
+      <>
+        <b>{fmtBDT(ledger.left)}</b> still to pay across <b>{n}</b> cost{n === 1 ? '' : 's'}.{' '}
+        The next one due is <b>{ledger.next.cat.name}</b>, in{' '}
+        <b>{ledger.nextDueIn} day{ledger.nextDueIn === 1 ? '' : 's'}</b>.
+      </>
+    );
+  } else {
+    body = <><b>{fmtBDT(ledger.left)}</b> still to pay.</>;
+  }
+
+  return <div className={cls}>{body}</div>;
+}
+
+/* ── One itinerary row ────────────────────────────────────────────── */
+
+function ItineraryRow({
+  row,
+  isNext,
+  open,
+  onToggleOpen,
+  onOpenEditor,
+  onToggleAside,
+  onRemove,
+  onToggleItem,
+  onEditItemAmount,
+  onEditItemLabel,
+  onAddItem,
+  onSaveItem,
+  onRemoveItem,
+}: {
+  row: plans.EventLedgerRow;
+  isNext: boolean;
+  open: boolean;
+  onToggleOpen: () => void;
+  onOpenEditor: () => void;
+  onToggleAside: () => void;
+  onRemove: () => void;
+  onToggleItem: (itemId: string) => void;
+  onEditItemAmount: (itemId: string, amount: number) => void;
+  onEditItemLabel: (itemId: string, label: string) => void;
+  onAddItem: (item: { label: string; amount: number; done: boolean }) => void;
+  onSaveItem: (itemId: string) => void;
+  onRemoveItem: (itemId: string) => void;
+}) {
+  const cat = row.cat as EventCategory;
+  const parts = stampParts(row);
+
+  /* Which sub-item is being EDITED.
+
+     A sub-item has two states, and they must not be confused:
+
+       - AT REST it shows only the DELETE, and that only while the
+         pointer is on it. The line is a finished thing; the only
+         thing you might want to do to a finished line is throw it
+         away.
+       - BEING EDITED it shows only the SAVE. While the user is
+         changing the name or the amount, the one thing they want
+         is to commit, and a DELETE button sitting next to the
+         cursor while they type is a trap.
+
+     So the verbs SWAP rather than stack: editing shows the save and
+     hides the delete, and leaving the field shows the delete again.
+     One verb at a time, and never the dangerous one while the user
+     is mid-keystroke. */
+  const [editingItemId, setEditingItemId] = useState<string | null>(null);
+
+  /* What this cost is anchored at — its budget when the user set
+     one, its line items when they didn't. The row's "of ৳ X" and
+     the domain's Total both use this, so the sheet adds up. */
+  const anchor = row.budget > 0 ? row.budget : row.spent;
+
+  /* The figure. A settled row says "Paid" instead of a number — the
+     money is done, so a taka figure would be noise. An aside row
+     keeps its cost, struck through: the user set it aside, they
+     didn't delete it. */
+  let figClass = 'event-row__fig';
+  let figText: string;
+  if (row.aside) {
+    figClass += ' event-row__fig--aside';
+    figText = fmtBDT(anchor);
+  } else if (row.settled) {
+    figClass += ' event-row__fig--paid';
+    figText = 'Paid';
+  } else {
+    figText = fmtBDT(row.left);
+  }
+
+  const stampClass = [
+    'event-row__stamp',
+    parts.tone === 'soon' ? 'event-row__stamp--soon'
+      : parts.tone === 'past' ? 'event-row__stamp--past'
+      : parts.tone === 'done' ? 'event-row__stamp--done' : '',
+  ].join(' ');
+
+  /* The row's colour comes from its URGENCY — an overdue cost is
+     red, one due soon is amber, a settled one is green. The hover
+     bar and the stamp's swell borrow it, so the row says how it
+     stands the moment the pointer arrives. */
+  const rowTone =
+    parts.tone === 'soon' ? 'var(--warn)'
+      : parts.tone === 'past' ? 'var(--danger)'
+      : parts.tone === 'done' ? 'var(--success)'
+      : parts.tone === 'aside' ? 'var(--muted-2)'
+      : 'var(--primary)';
+
   return (
-    <div className="card h-fit">
-      <div className="label t-12 mb-4">{eventLabel}</div>
-      <div className="relative flex flex-col gap-3.5">
-        {/* Rail — runs the full height of the rows container so it
-            threads through every marker's centre. */}
-        <div className="absolute left-[13px] top-0 bottom-0 w-0.5 bg-border" aria-hidden />
-        {marks.map(m => {
-          if (m.kind === 'event') {
-            // Parent anchor — visually distinct from category dots so the
-            // user reads it as "the goal" rather than "another step".
-            // Larger rounded square with the event emoji inside.
-            const eventColor = m.fill === 'green' ? 'var(--success)' : 'var(--primary)';
-            const eventSoft  = m.fill === 'green' ? 'var(--success-soft)' : 'var(--primary-soft)';
-            return (
-              <div key={m.id} className="flex items-center gap-3 py-1">
-                <span
-                  aria-hidden
-                  className="w-[26px] h-[26px] flex items-center justify-center shrink-0 z-[1]"
-                >
-                  <span
-                    className="w-5 h-5 rounded-md border-2 inline-flex items-center justify-center t-10"
-                    style={{
-                      background: eventSoft,
-                      borderColor: eventColor,
-                      color: eventColor,
-                      boxShadow: `0 0 0 3px color-mix(in srgb, ${eventColor} 18%, transparent)`,
-                    }}
-                    title={m.fill === 'green' ? 'Event completed' : 'Event date'}
-                  >
-                    <span className="t-10 leading-none" aria-hidden>{m.emoji || '📅'}</span>
-                  </span>
-                </span>
-                <div className="flex flex-col">
-                  <div className="label-sm" style={{ color: eventColor }}>
-                    Event · {relativeDay(m.date, todayISO)} · {fmtDateShort(m.date)}
-                  </div>
-                  <div className="t-13 font-bold text-ink">{m.label}</div>
-                </div>
-              </div>
-            );
-          }
+    <div
+      className={[
+        'event-row',
+        row.aside ? 'event-row--aside' : '',
+        open ? 'event-row--open' : '',
+      ].join(' ')}
+      style={{ ['--row-tone' as string]: rowTone }}
+    >
+      {/* The HEADLINE — everything that belongs to the cost itself.
 
-          // Category mark — circle, sized to match the rail.
+          The line items live in their own block BELOW this, so the
+          caret and the two verbs (which float over the row's right
+          edge) stay anchored to the headline and do not drift down
+          into the items when the row opens. */}
+      <div className="event-row__line">
+        {/* The caret that opens the line items. It has its own
+            column, clear of the date stamp.
+
+            EVERY row carries one — even a cost with no items yet.
+            It used to appear only when a cost already had line
+            items, which made the first sub-item impossible to add
+            from the sheet: there was no caret to open, so the only
+            route was the category modal. A row that can hold
+            sub-items must always be able to open them. */}
+        <button
+          type="button"
+          onClick={onToggleOpen}
+          aria-expanded={open}
+          aria-label={`${open ? 'Hide' : 'Show'} line items for ${cat.name}`}
+          className="event-caret"
+        >
+          <CaretIcon />
+        </button>
+
+        {/* The DATE STAMP — a corner stamp, the one thing that says
+            when. */}
+        <span className={[
+          'event-datestamp',
+          parts.tone === 'soon' ? 'event-datestamp--soon'
+            : parts.tone === 'past' ? 'event-datestamp--past'
+            : parts.tone === 'done' ? 'event-datestamp--done'
+            : parts.tone === 'none' ? 'event-datestamp--none' : '',
+        ].join(' ')}
+        >
+          <span className="event-datestamp__d">{parts.day}</span>
+          <span className="event-datestamp__m">{parts.month}</span>
+        </span>
+
+        <div className="event-row__main">
+          <div className="event-row__head">
+            <button
+              type="button"
+              onClick={onOpenEditor}
+              className="event-row__name"
+              style={{ textAlign: 'left', background: 'none', border: 0, padding: 0, cursor: 'pointer' }}
+              title={`Edit ${cat.name}`}
+            >
+              {/* The emoji gets a FIXED gutter so the name's text
+                  always starts at the same x. The line item below
+                  lines its label up with that text, and a
+                  proportional emoji would otherwise push it a
+                  different amount on every row. */}
+              <span className="event-row__emoji" aria-hidden>{cat.emoji}</span>
+              <span className="event-row__label">{cat.name}</span>
+            </button>
+            {isNext && <span className="event-nextflag">Next up</span>}
+          </div>
+          <span className={stampClass}>{parts.urgency}</span>
+        </div>
+
+        <div className="event-row__figbox">
+          <span className={figClass}>{figText}</span>
+          <span className="event-row__of">of {fmtBDT(anchor)}</span>
+        </div>
+
+        {/* The two verbs. They float OVER the row's right edge, so
+            they cannot push the figures sideways. The eye is
+            reversible — "keep it, don't count it" — and the ✕ drops
+            it outright. */}
+        <button
+          type="button"
+          onClick={onToggleAside}
+          aria-pressed={row.aside}
+          aria-label={row.aside ? `Count ${cat.name} again` : `Set aside ${cat.name}`}
+          title={row.aside ? 'Count this again' : 'Keep it, don’t count it'}
+          className="event-verb event-verb--eye"
+        >
+          <EyeIcon />
+        </button>
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={`Remove ${cat.name}`}
+          title="Remove this cost"
+          className="event-verb event-verb--x"
+        >
+          <CrossIcon />
+        </button>
+      </div>
+
+      {/* The line items — the pours into this cost. They sit BELOW
+          the headline, indented under the name, and their amounts
+          land on the same right edge as the row's own figures.
+
+          The block renders even for a cost with NO items yet — it
+          holds the composer that creates the first one. */}
+      <div className="event-items" hidden={!open}>
+        {cat.items.map(it => {
+          const editing = editingItemId === it.id;
           return (
-            <div key={m.id} className="flex items-center gap-3 cursor-pointer hover:text-primary transition-colors py-1">
-              <span
-                aria-hidden
-                className="w-[26px] h-[26px] flex items-center justify-center shrink-0 z-[1]"
+          <div key={it.id} className={[
+            'event-item',
+            it.done ? 'event-item--paid' : '',
+            editing ? 'event-item--editing' : '',
+          ].join(' ')}>
+            <button
+              type="button"
+              onClick={() => onToggleItem(it.id)}
+              aria-pressed={it.done}
+              aria-label={`Mark ${it.label || 'this payment'} as ${it.done ? 'unpaid' : 'paid'}`}
+              className={['event-tick', it.done ? 'event-tick--on' : ''].join(' ')}
+            >
+              <TickIcon />
+            </button>
+            {/* The LABEL is editable too.
+
+                A sub-item's name is something the user types, and
+                until now they could only type it in the category
+                modal — the inline row showed the name as frozen
+                text. Editing it in place means the whole
+                breakdown (name, amount, paid) is writable from the
+                place the user is reading it. The field looks like
+                the rest of the row until it is focused, then it
+                takes the app's "being typed" styling. */}
+            <input
+              value={it.label}
+              onChange={e => onEditItemLabel(it.id, e.target.value)}
+              placeholder="Payment"
+              aria-label={`Name of ${it.label || 'this payment'}`}
+              onFocus={() => setEditingItemId(it.id)}
+              onBlur={() => setEditingItemId(null)}
+              className="event-item__input event-item__label"
+            />
+            {/* The amount is EDITABLE right here.
+
+                It used to be a dead figure — the user could only
+                set a line's cost by opening the category editor,
+                which made the inline line items a read-only
+                summary of something they could not change where
+                they were reading it. The field keeps the sheet's
+                one right edge: it is right-aligned inside the
+                amount column, and the column ends on the row's
+                figure edge. */}
+            <span className="event-item__amtbox">
+              <span className="event-item__cur" aria-hidden>৳</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                min={0}
+                className="event-item__amt"
+                value={it.amount === 0 ? '' : String(it.amount)}
+                placeholder="0"
+                aria-label={`Amount for ${it.label || 'this payment'}`}
+                onChange={e => {
+                  const raw = e.target.value;
+                  onEditItemAmount(it.id, clampNonNegative(raw));
+                }}
+                onFocus={() => setEditingItemId(it.id)}
+                onBlur={() => setEditingItemId(null)}
+              />
+            </span>
+            {/* The verbs on the sub-item. They SWAP rather than
+                stack:
+
+                  · AT REST — only the DELETE, and only while the
+                    pointer is on the line. The line is a finished
+                    thing; the only thing you might want to do to a
+                    finished line is throw it away.
+                  · BEING EDITED — only the SAVE. While the user is
+                    changing the name or the amount, the one thing
+                    they want is to commit. A DELETE button sitting
+                    under the cursor mid-keystroke is a trap.
+
+                One verb at a time, and never the dangerous one while
+                the user is typing. */}
+            {editing ? (
+              <button
+                type="button"
+                /* The mousedown is swallowed so the field does not
+                   blur before the click lands — blurring would drop
+                   the row out of edit mode and swap the save for
+                   the delete mid-click. */
+                onMouseDown={e => e.preventDefault()}
+                onClick={() => { onSaveItem(it.id); setEditingItemId(null); }}
+                aria-label={`Save ${it.label || 'this payment'}`}
+                title="Save this sub-item"
+                className="event-item__verb event-item__verb--save event-item__verb--on"
               >
-                <span
-                  className={[
-                    'w-3.5 h-3.5 rounded-full border-2',
-                    m.kind === 'undated' && 'border-dashed',
-                  ].filter(Boolean).join(' ')}
-                  style={{
-                    background: m.fill === 'empty' ? 'var(--surface)' : CATEGORY_FILL[m.fill].color,
-                    borderColor: m.fill === 'empty' ? 'var(--border)' : CATEGORY_FILL[m.fill].color,
-                    boxShadow: m.fill !== 'empty' && m.fill !== 'green'
-                      ? `0 0 0 3px color-mix(in srgb, ${CATEGORY_FILL[m.fill].color} 25%, transparent)`
-                      : undefined,
-                  }}
-                  title={CATEGORY_FILL[m.fill].label}
-                />
-              </span>
-              <div className="flex flex-col">
-                <div className="t-11 text-muted uppercase tracking-narrow font-semibold">
-                  {m.kind === 'undated' ? 'No due date' : `${relativeDay(m.date, todayISO)} · ${fmtDateShort(m.date)}`}
-                </div>
-                <div className="t-13 font-semibold text-ink flex items-center gap-1.5">
-                  <span className="t-13 leading-none" aria-hidden>{m.emoji || '📅'}</span>
-                  {m.label}
-                </div>
-              </div>
-            </div>
+                <SaveIcon />
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => onRemoveItem(it.id)}
+                aria-label={`Delete ${it.label || 'this payment'}`}
+                title="Delete this sub-item"
+                className="event-item__verb event-item__verb--del"
+              >
+                <TrashIcon />
+              </button>
+            )}
+          </div>
           );
         })}
+
+        {/* The ADD composer — the way a sub-item gets made without
+            leaving the sheet.
+
+            It used to live only in the category modal, so adding a
+            second line to a cost meant opening the cost, typing in
+            a different panel, and closing it again — four steps to
+            do one thing, and the place the user was looking (the
+            itinerary) had no affordance for it at all. The composer
+            here sits under the items it adds to, in the same
+            indent, so the thing you are reading and the place you
+            write are the same place. */}
+        <AddLineItemRow onAdd={onAddItem} />
       </div>
     </div>
   );
 }
 
-function relativeDay(target: string, todayISO: string): string {
-  const days = daysBetween(todayISO, target);
-  if (days === 0) return 'today';
-  if (days === 1) return 'tomorrow';
-  if (days > 0 && days < 7) return `in ${days} days`;
-  if (days < 0 && days > -7) return `${Math.abs(days)} days ago`;
-  return fmtDateShort(target);
-}
+/* ── The inline sub-item composer ──────────────────────────────────── */
 
-function CategoryCard({ cat, todayISO, animationDelay = 0, onSelect }: {
-  cat: EventCategory;
-  todayISO: string;
-  animationDelay?: number;
-  onSelect: () => void;
+/**
+ * The row that adds a sub-item to a cost.
+ *
+ * It is a blank line at the foot of the items list, waiting to be
+ * written on: two fields — the name and the amount — and ONE verb,
+ * a tick that commits them.
+ *
+ * The tick is the Month Planner's own (`MonthPlanScreen.tsx:362`),
+ * so the composer ends the way every other row on the sheet ends.
+ * It used to carry a lone "+" in the tick's place, which made it
+ * the one row whose ending was spelled differently.
+ *
+ * The composer shows NO delete. It is not a finished line, so there
+ * is nothing to throw away — and a ✕ beside a half-typed line is a
+ * trap, because the ✕ means "throw this away" everywhere else on
+ * the sheet.
+ *
+ * EITHER FIELD IS ENOUGH to save. A line can be a promise ("Deposit")
+ * before its number is known, and it can be a number before the
+ * user has named it. Forcing one before the other would stop the
+ * user recording the line at all. A line saved with no name shows
+ * as "Payment", the same as the sheet's other unnamed lines.
+ */
+function AddLineItemRow({ onAdd }: {
+  onAdd: (item: { label: string; amount: number; done: boolean }) => void;
 }) {
-  // Spent = sum of line items. The 4-step category palette
-  // (blue / cyan / green / deep-orange) matches the Month Planner jars;
-  // both are exposed from jarVisuals.
-  //
-  // Layout: title row (emoji + name + due/overdue chip), thin horizontal
-  // bar carrying fill ratio, footer with amounts + payment chip.
-  // The bar is the primary fill signal — its right edge telegraphs how
-  // much budget is left, which the previous liquid-fill design hid.
-  const spent = categorySpent(cat);
-  const budget = Number(cat.budget) || 0;
-  const pct = pctOf(spent, budget);
-  const overflow = budget > 0 && spent > budget;
-  const cStatus = categoryFillStatus(pct, overflow, budget);
-  const cFill = CATEGORY_FILL[cStatus];
-  const paid = cat.items.length > 0 && cat.items.every(i => i.done);
-  const dueDays = cat.dueDate ? daysBetween(todayISO, cat.dueDate) : null;
+  const [label, setLabel] = useState('');
+  const [amount, setAmount] = useState('');
 
+  /* EITHER field fills the composer. A name with no amount is a
+     promise; an amount with no name is a number waiting for its
+     label. Both are worth keeping. */
+  const canCommit = label.trim().length > 0 || clampNonNegative(amount) > 0;
 
-  let chip: React.ReactNode = null;
-  // Status chips use a leading coloured dot so the category state
-  // (paid / overdue / due / future) reads at a glance — the text on
-  // muted soft-tinted backgrounds was too quiet on cream + dark,
-  // especially at 11px. The dot is the high-contrast focal point;
-  // the text rides along with it. Outlined-only (no fill) so the
-  // colour carries through border + dot + ink, leaving the card
-  // surface uninterrupted.
-  if (paid) chip = (
-    <span
-      className="inline-flex items-center gap-1 t-10 font-bold uppercase tracking-narrow px-2 py-[3px] rounded-pill border"
-      style={{ borderColor: 'var(--success)', color: 'var(--success-title)' }}
-    >
-      <span aria-hidden className="w-1 h-1 rounded-full" style={{ background: 'var(--success-title)' }} />
-      Paid in full
-    </span>
-  );
-  else if (dueDays !== null && dueDays < 0) chip = (
-    <span
-      className="inline-flex items-center gap-1 t-10 font-bold uppercase tracking-narrow px-2 py-[3px] rounded-pill border"
-      style={{ borderColor: 'var(--danger)', color: 'var(--danger-title)' }}
-    >
-      <span aria-hidden className="w-1 h-1 rounded-full" style={{ background: 'var(--danger-title)' }} />
-      {Math.abs(dueDays)} days overdue
-    </span>
-  );
-  else if (dueDays !== null && dueDays <= 7) chip = (
-    <span
-      className="inline-flex items-center gap-1 t-10 font-bold uppercase tracking-narrow px-2 py-[3px] rounded-pill border"
-      style={{ borderColor: 'var(--warn)', color: 'var(--warn)' }}
-    >
-      <span aria-hidden className="w-1 h-1 rounded-full" style={{ background: 'var(--warn)' }} />
-      Due in {dueDays} {dueDays === 1 ? 'day' : 'days'}
-    </span>
-  );
-  else if (cat.dueDate) chip = (
-    <span className="inline-flex items-center gap-1 t-10 font-bold uppercase tracking-narrow px-2 py-[3px] rounded-pill border border-border text-muted">
-      <span aria-hidden className="w-1 h-1 rounded-full bg-muted" />
-      {fmtDateShort(cat.dueDate)}
-    </span>
-  );
+  function commit() {
+    if (!canCommit) return;
+    onAdd({
+      label: label.trim(),
+      amount: clampNonNegative(amount),
+      done: false,
+    });
+    // Clear the fields so the next line can be typed straight away —
+    // a composer that keeps the last line's text invites a
+    // duplicate.
+    setLabel('');
+    setAmount('');
+  }
 
   return (
-    <button
-      type="button"
-      onClick={onSelect}
-      className={[
-        'card-flat border border-border rounded-card text-left transition relative',
-        'hover:-translate-y-px hover:border-ink-2',
-      ].join(' ')}
-      style={{ background: 'var(--surface)' }}
-    >
-      <div className="relative p-4 flex flex-col gap-3">
-        {/* Title row — emoji + name left, status chip right */}
-        <div className="flex justify-between items-center gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <span className="w-10 h-10 rounded-input flex items-center justify-center shrink-0 bg-surface-2 t-18 leading-none" aria-hidden>
-              {cat.emoji}
-            </span>
-            <span className="font-semibold t-18 tracking-tight text-ink truncate">{cat.name}</span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">{chip}</div>
-        </div>
+    <div className="event-item event-item--add">
+      {/* The row's first cell is EMPTY, exactly as the items' first
+          cell holds a tick. The composer is the next LINE, and it
+          does not yet exist — so it has no tick yet either. Its
+          verbs sit at the far right, where every other line keeps
+          them. */}
+      <span className="event-item__spacer" aria-hidden />
+      <input
+        value={label}
+        onChange={e => setLabel(e.target.value)}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }}
+        placeholder="Add a sub-item — e.g. Deposit, Transport"
+        aria-label="New sub-item name"
+        className="event-item__input"
+      />
+      <span className="event-item__amtbox">
+        <span className="event-item__cur" aria-hidden>৳</span>
+        <input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          value={amount}
+          onChange={e => setAmount(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }}
+          placeholder="0"
+          aria-label="New sub-item amount"
+          className="event-item__amt"
+        />
+      </span>
+      {/* The SAVE — a tick, and it appears ONCE THERE IS SOMETHING TO
+          SAVE: a name, an amount, or both.
 
-        {/* Progress bar — same canonical primary → accent gradient
-            every other progress bar in the app uses. The original
-            category-ramp colour carries over to figures / labels /
-            jar fill, so the visual meaning isn't lost. */}
-        <div title={budget > 0 ? cFill.label : 'No budget set'}>
-          <ProgressBar
-            value={budget > 0 ? Math.min(100, overflow ? 100 : pct) : 0}
-            height={6}
-            animateOnMount
-            animationDelay={animationDelay}
-          />
-        </div>
+          It was previously always on screen but greyed out until a
+          name was typed. That put a dead control in the row and
+          made the composer look like it had a button it would not
+          press. A verb that is not ready is not a verb — it should
+          not be there.
 
-        {/* Footer — amounts left, payment + date chip right. The
-            amounts use the same primary/secondary split as before, so
-            big number reads at a glance and the /budget is a quieter
-            neighbour. */}
-        <div className="flex justify-between items-baseline t-12 gap-3 flex-wrap">
-          <div className="flex items-baseline gap-1.5">
-            <span className="font-bold t-15 tabular text-ink leading-none">{fmtBDT(spent)}</span>
-            <span className="text-muted tabular">/ {fmtBDT(budget)}</span>
-          </div>
-          <span
-            className="px-2 py-[3px] rounded-pill inline-flex items-center gap-1 t-10 font-bold uppercase tracking-narrow whitespace-nowrap text-ink border border-border"
-          >
-            <span aria-hidden className="w-1 h-1 rounded-full bg-muted" />
-            <span>
-              {cat.items.filter(i => i.done).length} of {cat.items.length} paid
-            </span>
-            {cat.dueDate && (
-              <>
-                <span className="text-muted">·</span>
-                <span>{fmtDateShort(cat.dueDate)}</span>
-              </>
-            )}
-          </span>
-        </div>
-      </div>
-    </button>
+          The composer shows ONLY this one. It is not a finished
+          line, so there is nothing to throw away — and a ✕ beside a
+          half-typed line is a trap, because the ✕ means "throw this
+          away" everywhere else on the sheet.
+
+          It is never hover-gated: the composer is a row the user is
+          already working in, and a save button that appears only
+          under the pointer is a button they cannot find on a touch
+          screen. */}
+      {canCommit && (
+        <button
+          type="button"
+          onClick={commit}
+          aria-label="Save this sub-item"
+          title="Add this sub-item (Enter)"
+          className="event-item__verb event-item__verb--save event-item__verb--on event-item__verb--ready"
+        >
+          <SaveIcon />
+        </button>
+      )}
+    </div>
   );
 }
+
+/* ── The new-cost composer ────────────────────────────────────────── */
 
 function NewCategoryCard({ draft, onChange, onSave, onCancel }: {
   draft: { emoji: string; name: string; dueDate: string };
@@ -733,13 +1024,13 @@ function NewCategoryCard({ draft, onChange, onSave, onCancel }: {
   onCancel: () => void;
 }) {
   return (
-    <div className="card flex flex-col gap-3">
+    <div className="card flex flex-col gap-3 mt-3">
       <div className="flex items-center gap-2">
         <EmojiPicker value={draft.emoji} onChange={emoji => onChange({ ...draft, emoji })} />
         <Input
           value={draft.name}
           onChange={e => onChange({ ...draft, name: e.target.value })}
-          placeholder="Category name"
+          placeholder="Cost name — e.g. Venue"
           autoFocus
         />
       </div>
@@ -747,7 +1038,7 @@ function NewCategoryCard({ draft, onChange, onSave, onCancel }: {
         <Input type="date" value={draft.dueDate} onChange={e => onChange({ ...draft, dueDate: e.target.value })} />
       </Field>
       <div className="flex gap-2 justify-end">
-        <Button variant="outlined-primary" onClick={onSave}>Save category</Button>
+        <Button variant="outlined-primary" onClick={onSave}>Add cost</Button>
         <Button variant="outlined-ghost" onClick={onCancel}>Cancel</Button>
       </div>
     </div>
@@ -783,13 +1074,8 @@ function CategoryEditorModal({ cat, onUpdate, onRemove, onAddItem, onUpdateItem,
     setNewAmount('');
   }, [cat.id]);
 
-  // "Spent" = sum of all line items (every category now has at least
-  // one default line item, so this is always the sum).
   const spent = categorySpent(cat);
   const budget = Number(cat.budget) || 0;
-  const pct = pctOf(spent, budget);
-  const overflow = budget > 0 && spent > budget;
-  const status = categoryFillStatus(pct, overflow, budget);
   const paid = cat.items.filter(i => i.done).length;
 
   // Commit whatever's in the new-line composer row. Used by the `+`
@@ -865,40 +1151,17 @@ function CategoryEditorModal({ cat, onUpdate, onRemove, onAddItem, onUpdateItem,
               Budget · spent (sum of line items) · due date.
             </div>
           </div>
-          {(() => {
-            // The header status pill has TWO modes — percentage states
-            // (blue/cyan/green/orange) and the explicit "No budget"
-            // state. Originally both used CATEGORY_FILL[status].color
-            // for border + text + dot, but the no-budget case collapsed
-            // everything to `var(--border)` which is so quiet in dark
-            // mode that the pill read as blank space. Give "No budget"
-            // its own treatment: muted ink on a translucent surface with
-            // a neutral dot, so it reads as "missing data, not at zero".
-            const isBudgetZero = budget <= 0;
-            const pillColor = isBudgetZero ? 'var(--muted)' : CATEGORY_FILL[status].color;
-            const pillText = isBudgetZero
-              ? 'No budget'
-              : (() => {
-                  const f = formatPct(pct, overflow);
-                  return `${f.number} ${f.verb}`;
-                })();
-            return (
-              <span
-                className={[
-                  't-10 font-bold uppercase tracking-narrow px-2 py-[3px] rounded-pill whitespace-nowrap inline-flex items-center gap-1.5 border',
-                  isBudgetZero ? 'bg-surface-2/60' : '',
-                ].join(' ')}
-                style={{
-                  borderColor: pillColor,
-                  color: pillColor,
-                }}
-                title={isBudgetZero ? 'Set a category budget to track spending %' : CATEGORY_FILL[status].label}
-              >
-                <span aria-hidden className="w-1.5 h-1.5 rounded-full" style={{ background: pillColor }} />
-                <span>{pillText}</span>
-              </span>
-            );
-          })()}
+          <span
+            className="t-10 font-bold uppercase tracking-narrow px-2 py-[3px] rounded-pill whitespace-nowrap inline-flex items-center gap-1.5 border"
+            style={{
+              borderColor: budget > 0 ? 'var(--primary)' : 'var(--muted)',
+              color: budget > 0 ? 'var(--primary)' : 'var(--muted)',
+            }}
+            title={budget > 0 ? 'Budget set' : 'No budget set'}
+          >
+            <span aria-hidden className="w-1.5 h-1.5 rounded-full" style={{ background: 'currentColor' }} />
+            {budget > 0 ? 'Budget set' : 'No budget'}
+          </span>
         </div>
 
         <div className="grid grid-cols-3 gap-3">
@@ -918,9 +1181,7 @@ function CategoryEditorModal({ cat, onUpdate, onRemove, onAddItem, onUpdateItem,
               }}
             />
           </Field>
-          <Field
-            label="Spent"
-          >
+          <Field label="Spent">
             <Input
               value={fmtBDT(spent)}
               readOnly
@@ -999,8 +1260,12 @@ function CategoryEditorModal({ cat, onUpdate, onRemove, onAddItem, onUpdateItem,
                       so the affordance reads as actionable, with a soft
                       danger hover bg instead of just a colour swap.
                       Track widened from 28px to 36px to fit the surface
-                      and visually match the + button on the composer
-                      row below. */}
+                      and visually match the ✓ button on the composer
+                      row below.
+
+                      The GLYPH is the Month Planner's ✕ (`MonthPlanScreen.tsx:604`),
+                      the same cross the sheet's own rows use — one
+                      shape for "this goes away", everywhere. */}
                   <button
                     type="button"
                     onClick={() => onRemoveItem(it.id)}
@@ -1008,9 +1273,7 @@ function CategoryEditorModal({ cat, onUpdate, onRemove, onAddItem, onUpdateItem,
                     aria-label={`Remove line item ${it.label || ''}`}
                     className="w-9 h-9 rounded-full inline-flex items-center justify-center text-muted hover:text-danger hover:bg-danger/10 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/30"
                   >
-                    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden>
-                      <path d="M4 4 L12 12 M12 4 L4 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                    </svg>
+                    <TrashIcon />
                   </button>
                 </div>
               );
@@ -1051,21 +1314,9 @@ function CategoryEditorModal({ cat, onUpdate, onRemove, onAddItem, onUpdateItem,
                 aria-label="Add line item"
                 title="Add line item (Enter)"
               >
-                <svg
-                  width="14"
-                  height="14"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden
-                >
-                  <path
-                    d="M4 8.5 L7 11.5 L13 5"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
+                {/* The Month Planner's tick (`MonthPlanScreen.tsx:362`),
+                    the same mark the sheet's save verb uses. */}
+                <SaveIcon />
               </button>
             </div>
           </div>

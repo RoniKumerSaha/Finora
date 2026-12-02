@@ -337,10 +337,13 @@
     ],
     "expected": {
       "headerTotal": "৳ 52,000 total (sum of categories)",
+      "headerTotalAmount": "৳ 52,000",
       "allocatedAmount": "৳ 52,000",
       "allocatedDenominator": "/ ৳ 52,000",
       "paidAmount": "৳ 12,000",
+      "stillToPayAmount": "৳ 40,000",
       "editedTotal": "৳ 57,000 total (sum of categories)",
+      "editedTotalAmount": "৳ 57,000",
       "summaryPills": [
         "Allocated",
         "Paid",

@@ -180,17 +180,24 @@ export function PlanScreen() {
               : '—'
           }
         >
-          {sortedEvents.map(event => (
-            <div className="plan-paper__line" key={event.id}>
-              <span className="plan-paper__k">
-                {event.emoji ? `${event.emoji} ` : ''}{event.name}
-                <span className="plan-paper__sub">{fmtDate(event.eventDate)}</span>
-              </span>
-              <span className="plan-paper__v plan-paper__v--info">
-                {fmtBDT(Number(event.budget) || 0)}
-              </span>
-            </div>
-          ))}
+          {sortedEvents.map(event => {
+            /* The hub's figure is the TICKET's figure. Reading the
+               event's own `budget` field would show ৳0 for every
+               modern event — that field is legacy, and the real
+               total is derived from the costs. */
+            const evLedger = plans.summariseEventLedger(event);
+            return (
+              <div className="plan-paper__line" key={event.id}>
+                <span className="plan-paper__k">
+                  {event.emoji ? `${event.emoji} ` : ''}{event.name}
+                  <span className="plan-paper__sub">{fmtDate(event.eventDate)}</span>
+                </span>
+                <span className="plan-paper__v plan-paper__v--info">
+                  {fmtBDT(evLedger.total)}
+                </span>
+              </div>
+            );
+          })}
         </PlanPaper>
       </div>
 

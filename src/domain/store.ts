@@ -84,6 +84,7 @@ interface Store {
   addEventCategories: (id: string, cats: Parameters<typeof plans.addEventCategories>[2]) => void;
   updateEventCategory: (id: string, catId: string, patch: Parameters<typeof plans.updateEventCategory>[3]) => void;
   removeEventCategory: (id: string, catId: string) => void;
+  setEventCategoryAside: (id: string, catId: string, aside: boolean) => void;
   addEventItem: (id: string, catId: string, item: Parameters<typeof plans.addEventItem>[3]) => void;
   updateEventItem: (id: string, catId: string, itemId: string, patch: Parameters<typeof plans.updateEventItem>[4]) => void;
   removeEventItem: (id: string, catId: string, itemId: string) => void;
@@ -283,6 +284,7 @@ export const useStore = create<Store>((set, get) => ({
   addEventCategories: (id, cats) => runPlan(get, s => plans.addEventCategories(s, id, cats)),
   updateEventCategory: (id, catId, patch) => runPlan(get, s => plans.updateEventCategory(s, id, catId, patch)),
   removeEventCategory: (id, catId) => runPlan(get, s => plans.removeEventCategory(s, id, catId)),
+  setEventCategoryAside: (id, catId, aside) => runPlan(get, s => plans.setEventCategoryAside(s, id, catId, aside)),
   addEventItem: (id, catId, item) => runPlan(get, s => plans.addEventItem(s, id, catId, item)),
   updateEventItem: (id, catId, itemId, patch) => runPlan(get, s => plans.updateEventItem(s, id, catId, itemId, patch)),
   removeEventItem: (id, catId, itemId) => runPlan(get, s => plans.removeEventItem(s, id, catId, itemId)),

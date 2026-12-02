@@ -2,26 +2,33 @@
  * eventPlans.spec.ts — FIN-L03, FIN-L08, FIN-L09.
  *
  * The Event Planner is a pure scratchpad: each event has a date, a
- * set of categories, and a total budget DERIVED from
- * `Σ category.budget`. It never touches the ledger.
+ * set of costs, and a total budget DERIVED from `Σ cost.budget`. It
+ * never touches the ledger.
  *
- * ## The two derived numbers
+ * ## The sheet
  *
- * `summariseEventPlan` (`src/domain/plans.ts`) computes two
- * independent sums, and the difference matters for every assertion:
+ * The detail screen is ONE travel ticket — a body (the itinerary)
+ * and a stub (the money), torn apart along a perforation:
  *
- *   - **budget**   = `Σ category.budget` — what the user typed per
- *                    category. This is the "Allocated / Budget"
- *                    denominator and the header's "total (sum of
- *                    categories)".
- *   - **planned**  = `Σ Σ lineItem.amount` — what the line items add
- *                    up to. This is the "Allocated" figure and the
- *                    over-budget numerator.
- *   - **paidSoFar**= `Σ amount` over the TICKED line items only.
+ *   - **The stub** carries the punched countdown, the three figures
+ *     (Total / Paid / Still to pay) and the ONE closing sentence.
+ *   - **The body** carries the costs in DATE ORDER, each with a date
+ *     stamp, an urgency phrase and a figure.
  *
- * A category with no line items falls back to its own `planned`
- * figure — that is how the "🪙 Unallocated" seed category (which is
- * created with no line items) still contributes to the total.
+ * ## The three derived numbers
+ *
+ * `summariseEventLedger` (`src/domain/plans.ts`) computes them, and
+ * the difference matters for every assertion:
+ *
+ *   - **total** = `Σ cost.budget` — what the user typed per cost.
+ *     A cost with no budget falls back to its own line-item sum, so
+ *     it still counts.
+ *   - **paid**  = `Σ amount` over the TICKED line items only.
+ *   - **left**  = `total − paid` — what is still owed, never below
+ *     zero.
+ *
+ * The stub's three figures always add up: `Total − Paid = Still to
+ * pay`.
  *
  * ## Known gaps this suite ASSERTS
  *
@@ -65,11 +72,10 @@ test.describe('Event Plan', () => {
 
     await seedState(page, baseState());
 
-    await test.step('Open Plan → Events and read the H1, the sub-line and the empty state', async () => {
+    await test.step('Open Plan → Events and read the H1 and the empty state', async () => {
       await events.gotoList();
 
       await expect(events.heading).toHaveText(expected.listHeading);
-      await expect(events.subLine).toHaveText(expected.listSubLine);
       await expect(events.emptyStateTitle).toHaveText(expected.emptyTitle);
       await expect(events.emptyStateBody).toHaveText(expected.emptyBody);
       await expect(events.cards).toHaveCount(0);
@@ -78,6 +84,8 @@ test.describe('Event Plan', () => {
     await test.step('Click "+ New event"', async () => {
       await events.openCreateForm();
 
+      // The create form is the HEAD of a ticket.
+      await expect(events.createForm).toBeVisible();
       await expect(events.eventNameInput).toBeVisible();
       await expect(events.eventDateInput).toBeVisible();
       await expect(events.unallocatedInput).toBeVisible();
@@ -97,31 +105,33 @@ test.describe('Event Plan', () => {
       await expect(page).toHaveURL(/#\/plan\/event\/.+/);
     });
 
-    await test.step('Read the event detail screen', async () => {
-      await expect(events.detailHeading).toHaveText(l03.created.name);
+    await test.step('Read the ticket', async () => {
+      // ONE sheet — the body and the stub.
+      await expect(events.ticket).toBeVisible();
+      await expect(events.ticketBody).toBeVisible();
+      await expect(events.ticketStub).toBeVisible();
 
-      // The header line carries the derived total.
-      await expect(events.detailSubLine).toContainText(expected.headerTotal);
+      await expect(events.ticketName).toHaveText(l03.created.name);
 
-      // The summary strip's three pills.
-      await expect(events.allocatedPill).toBeVisible();
-      await expect(events.paidPill).toBeVisible();
-      await expect(events.daysToGoPill).toBeVisible();
-      await expect(events.summaryStrip.locator('span.rounded-pill')).toHaveCount(3);
+      // The stub's Total is the sum of the cost budgets.
+      await expect(events.stubTotal).toHaveText(expected.headerTotalAmount);
+      await expect(events.stubPaid).toHaveText('৳ 0');
+      await expect(events.stubStillToPay).toHaveText(expected.headerTotalAmount);
     });
 
-    await test.step('The unallocated amount seeds one "🪙 Unallocated" category', async () => {
+    await test.step('The unallocated amount seeds one "🪙 Unallocated" cost', async () => {
       // The unallocated figure does NOT set an event-level budget — it
-      // becomes a category, so the total is still the sum of the
-      // category budgets.
-      await expect(events.categoryCards).toHaveCount(1);
-      await expect(events.categoryCard('Unallocated')).toBeVisible();
-      // The emoji and the name are separate nodes on the card.
-      await expect(events.categoryCard('Unallocated')).toContainText('🪙');
+      // becomes a cost, so the total is still the sum of the cost
+      // budgets.
+      await expect(events.rows).toHaveCount(1);
+      await expect(events.rowName('Unallocated')).toBeVisible();
+      // The emoji and the name are separate nodes on the row.
+      await expect(events.rowName('Unallocated')).toContainText('🪙');
 
       // The event's own budget is derived — there is no field for it.
-      await expect(events.detailSubLine).toContainText(l03.expected.headerTotalAmount);
-      await expect(events.detailSubLine).toContainText('total (sum of categories)');
+      await expect(
+        events.absent.control('textbox', /total/i),
+      ).toHaveCount(0);
     });
 
     await test.step('Read the event card on the list', async () => {
@@ -131,24 +141,27 @@ test.describe('Event Plan', () => {
       await expect(card).toBeVisible();
 
       // The emoji, the name, the date and the relative-day phrase.
+      // The card prints the date SHORT — "Jun 15 2030" — while the
+      // ticket's head prints it long, "15 Jun 2030".
       await expect(card).toContainText('🏖️');
       await expect(events.cardDateLine(l03.created.name)).toContainText(
-        '15 Jun 2030',
+        'Jun 15 2030',
       );
       await expect(events.cardDateLine(l03.created.name)).toContainText(
         'days to go',
       );
 
-      // The "Allocated / Budget" pill and the percentage pill.
-      await expect(events.cardBudgetPill(l03.created.name)).toContainText(
-        l03.expected.budgetPillAmount,
+      // The card's money — the fare, split into the total and what is
+      // still to pay.
+      await expect(events.cardTotal(l03.created.name)).toHaveText(
+        expected.headerTotalAmount,
       );
-      await expect(events.cardPercentagePill(l03.created.name)).toBeVisible();
+      await expect(events.cardStillToPay(l03.created.name)).toHaveText(
+        expected.headerTotalAmount,
+      );
 
-      // The category count.
-      await expect(events.cardCategoryCount(l03.created.name)).toContainText(
-        '1 category',
-      );
+      // The status line counts the costs.
+      await expect(events.cardStatus(l03.created.name)).toContainText('1 cost');
     });
 
     await test.step('The PRD five event kits are not implemented', async () => {
@@ -160,46 +173,53 @@ test.describe('Event Plan', () => {
   });
 
   // ─────────────────────────────────────────────────────────────────
-  // FIN-L08 — the event detail, its categories and the derived total
+  // FIN-L08 — the ticket, its costs and the derived total
   // ─────────────────────────────────────────────────────────────────
 
-  test('FIN-L08 Event Plan detail, categories and the derived total', { tag: '@smoke' }, async ({ page }) => {
+  test('FIN-L08 Event Plan detail, costs and the derived total', { tag: '@smoke' }, async ({ page }) => {
     const l08 = data.L08_eventDetail;
     const expected = l08.expected;
 
     // The fixture already carries the manual case's own precondition:
     // `Hotel` 40000 with a 40000 line item, and `Tickets` 12000 with a
-    // 12000 line item. The manual's "add a category" steps describe
-    // creating exactly this state, so the fixture satisfies them and
-    // the "N of 1 paid" footers it expects stay exact.
+    // 12000 line item.
     await seedState(page, eventPlanState());
 
-    await test.step('Open the event detail and read the header and the summary strip', async () => {
+    await test.step('Open the ticket and read the stub', async () => {
       await events.gotoDetail(EVENT_ID);
 
-      await expect(events.detailHeading).toHaveText("Cox's Bazar trip");
-      await expect(events.detailSubLine).toContainText(expected.headerTotal);
+      await expect(events.ticketName).toHaveText("Cox's Bazar trip");
 
-      // The summary strip carries the three pills.
-      await expect(events.allocatedPill).toBeVisible();
-      await expect(events.paidPill).toBeVisible();
-      await expect(events.daysToGoPill).toBeVisible();
+      // The stub's three figures.
+      await expect(events.stubTotal).toHaveText(expected.headerTotalAmount);
+      await expect(events.stubPaid).toHaveText(expected.paidAmount);
+      await expect(events.stubStillToPay).toHaveText(expected.stillToPayAmount);
+
+      // The stub's three figures add up: Total − Paid = Still to pay.
+      // 52000 − 12000 = 40000.
+      await expect(events.stubStillToPay).toHaveText(expected.stillToPayAmount);
     });
 
-    await test.step('Read the category editor for "Hotel"', async () => {
+    await test.step('The itinerary is in DATE order', async () => {
+      // Tickets (10 Jun) before Hotel (14 Jun).
+      await expect(events.rows).toHaveCount(2);
+      await expect(events.rows.first()).toContainText('Tickets');
+      await expect(events.rows.last()).toContainText('Hotel');
+    });
+
+    await test.step('Read the editor for "Hotel"', async () => {
       const hotel = l08.categories[0];
 
-      await events.openCategoryEditor(hotel.name);
+      await events.openCostEditor(hotel.name);
 
       await expect(events.categoryEditorTitle).toContainText(hotel.name);
       await expect(
         events.categoryEditorDialog.getByText(expected.editorSubLine, { exact: true }),
       ).toBeVisible();
 
-      // The four fields.
+      // The fields.
       await expect(events.categoryBudgetInput).toHaveValue(hotel.budget);
       await expect(events.categorySpentInput).toBeVisible();
-      await expect(events.categorySpentHint).toHaveText(expected.spentHint);
       await expect(events.categoryDueDateInput).toBeVisible();
       await expect(events.lineItemsHeading).toHaveText('Line items');
 
@@ -217,84 +237,61 @@ test.describe('Event Plan', () => {
       await expect(events.lineItemCheckbox(hotel.itemLabel)).toBeVisible();
     });
 
-    await test.step('A category with no budget shows the "No budget" pill', async () => {
-      // Clear the budget and the header pill flips to "No budget" —
-      // the editor has an explicit state for a missing budget.
+    await test.step('A cost with no budget shows the "No budget" pill', async () => {
+      // Clear the budget and the pill flips to "No budget" — the
+      // editor has an explicit state for a missing budget.
       await events.categoryBudgetInput.fill('');
-      await expect(events.categoryEditorStatusPill).toHaveText(expected.noBudgetPill);
+      await expect(events.categoryBudgetPill).toHaveText(expected.noBudgetPill);
 
       // Put it back.
       await events.categoryBudgetInput.fill(l08.categories[0].budget);
+      await expect(events.categoryBudgetPill).toHaveText('Budget set');
       await events.categoryDoneButton.click();
       await expect(events.categoryEditorDialog).toHaveCount(0);
     });
 
-    await test.step('Read the header total, the "Allocated" pill and the "Paid" pill', async () => {
-      // 40000 + 12000 = 52000 — the total is the sum of the CATEGORY
-      // budgets.
-      await expect(events.detailSubLine).toContainText(expected.headerTotal);
-
-      // "Allocated" is the sum of the line-item amounts — also 52000.
-      await expect(events.allocatedPill).toContainText('Allocated');
-      await expect(events.allocatedPill).toContainText(expected.allocatedAmount);
-      await expect(events.allocatedPill).toContainText(expected.allocatedDenominator);
-
-      // Only "Bus tickets" is ticked, so "Paid" is 12000.
-      await expect(events.paidPill).toContainText('Paid');
-      await expect(events.paidPill).toContainText(expected.paidAmount);
-    });
-
-    await test.step('The total changes as a category is edited', async () => {
-      await events.openCategoryEditor('Hotel');
+    await test.step('The total changes as a cost is edited', async () => {
+      await events.openCostEditor('Hotel');
       await events.categoryBudgetInput.fill('45000');
       await events.categoryDoneButton.click();
       await expect(events.categoryEditorDialog).toHaveCount(0);
 
       // 45000 + 12000 = 57000.
-      await expect(events.detailSubLine).toContainText(expected.editedTotal);
+      await expect(events.stubTotal).toHaveText(expected.editedTotalAmount);
 
       // Put it back.
-      await events.openCategoryEditor('Hotel');
+      await events.openCostEditor('Hotel');
       await events.categoryBudgetInput.fill('40000');
       await events.categoryDoneButton.click();
       await expect(events.categoryEditorDialog).toHaveCount(0);
-      await expect(events.detailSubLine).toContainText(expected.headerTotal);
+      await expect(events.stubTotal).toHaveText(expected.headerTotalAmount);
     });
 
     await test.step('There is no field in which the event total can be typed', async () => {
       // The total is derived — the only editable numbers live in the
-      // category editor.
-      await expect(events.detailSubLine).toContainText('sum of categories');
+      // cost editor.
       await expect(
         events.absent.control('textbox', /total/i),
       ).toHaveCount(0);
     });
 
-    await test.step('Read the category footers', async () => {
-      await expect(events.categoryCard('Tickets')).toContainText(expected.ticketsFooter);
-      await expect(events.categoryCard('Hotel')).toContainText(expected.hotelFooter);
+    await test.step('The closing sentence names what is still owed', async () => {
+      await expect(events.stubNote).toBeVisible();
+      await expect(events.stubNote).toContainText('still to pay');
     });
 
-    await test.step('Read the timeline rail', async () => {
-      await expect(events.timelineHeader).toHaveText(expected.timelineHeader);
-
-      // The event's own anchor sits at the top of the rail, followed
-      // by one marker per category — the categories are ordered by
-      // their due date (Tickets 10 Jun, Hotel 14 Jun).
-      await expect(events.timelineMarkers).toHaveCount(3);
-      await expect(events.timelineMarkers.first()).toContainText(
-        "Cox's Bazar trip",
-      );
-      await expect(events.timelineMarkers.nth(1)).toContainText('Tickets');
-      await expect(events.timelineMarkers.nth(2)).toContainText('Hotel');
+    await test.step('The ticket has no timeline rail', async () => {
+      // The rail repeated what the itinerary already said — each
+      // cost's date appeared twice. The ticket prints it once.
+      await expect(events.absent.text(expected.timelineHeader, true)).toHaveCount(0);
     });
   });
 
   // ─────────────────────────────────────────────────────────────────
-  // FIN-L09 — validation, completion, over-budget and deletion
+  // FIN-L09 — validation, completion, set-aside and deletion
   // ─────────────────────────────────────────────────────────────────
 
-  test('FIN-L09 Event Plan validation, completion, over-budget and deletion', async ({ page }) => {
+  test('FIN-L09 Event Plan validation, completion, set-aside and deletion', async ({ page }) => {
     const l09 = data.L09_eventValidation;
     const expected = l09.expected;
 
@@ -335,13 +332,13 @@ test.describe('Event Plan', () => {
       await expect(events.cards).toHaveCount(1);
     });
 
-    await test.step('Open an event and add a category with no name', async () => {
+    await test.step('Open an event and add a cost with no name', async () => {
       await events.cancelCreateButton.click();
       await events.gotoDetail(EVENT_ID);
 
-      await events.newCategoryButton.click();
-      await events.newCategoryNameInput.fill('');
-      await events.saveCategoryButton.click();
+      await events.addCostButton.click();
+      await events.newCostNameInput.fill('');
+      await events.saveCostButton.click();
 
       const banner = await feedback.readBanner({
         title: expected.categoryNameRequired.what,
@@ -350,42 +347,79 @@ test.describe('Event Plan', () => {
       expect(banner.body).toBe(expected.categoryNameRequired.why);
       expect(banner.fix).toBe(expected.categoryNameRequired.fix);
 
-      // No category was added.
-      await expect(events.categoryCards).toHaveCount(2);
+      // No cost was added.
+      await expect(events.rows).toHaveCount(2);
     });
 
-    await test.step('Tick every line item in every category', async () => {
+    await test.step('A line item\'s amount is editable in place', async () => {
+      // The line items are where the user reads a cost's
+      // breakdown, so the number there has to be the one they can
+      // change — reading a summary of something they could not
+      // touch where they were reading it was the bug.
+      await events.rowCaret('Tickets').click();
+      await expect(events.rowItems('Tickets').first()).toBeVisible();
+
+      await events.itemAmount('Bus tickets').fill('15000');
+
+      // The stub's totals move: Tickets' budget is 12000 and its
+      // line item is now 15000, so the row is no longer settled and
+      // the sheet still balances.
+      await expect(events.stubTotal).toHaveText('৳ 52,000');
+      await expect(events.stubPaid).toHaveText('৳ 15,000');
+      await expect(events.stubStillToPay).toHaveText('৳ 37,000');
+
+      // Put it back.
+      await events.itemAmount('Bus tickets').fill('12000');
+      await expect(events.stubTotal).toHaveText('৳ 52,000');
+      await expect(events.stubStillToPay).toHaveText('৳ 40,000');
+    });
+
+    await test.step('Tick every line item in every cost', async () => {
       // "Hotel" → "Two nights" 40000.
-      await events.openCategoryEditor('Hotel');
+      await events.openCostEditor('Hotel');
       await events.lineItemCheckbox('Two nights').click();
       await events.categoryDoneButton.click();
       await expect(events.categoryEditorDialog).toHaveCount(0);
 
-      // Every line item across every category is now paid.
-      await expect(events.completedCallout).toHaveText(expected.completedTitle);
-      await expect(
-        events.absent.text(expected.completedBody.replace('{plan.name}', "Cox's Bazar trip")),
-      ).toBeVisible();
+      // Every line item across every cost is now paid — the stub says
+      // so in its closing sentence.
+      await expect(events.stubPaid).toHaveText('৳ 52,000');
+      await expect(events.stubStillToPay).toHaveText('৳ 0');
+      await expect(events.stubNote).toContainText('Everything is paid');
     });
 
-    await test.step('Set a category\'s spent figure above its budget', async () => {
-      // "Bus tickets" is 12000 against a 12000 budget. Raise the line
-      // item to 30000 so the paid figure (40000 + 30000 = 70000)
-      // overshoots the 52000 total.
-      await events.openCategoryEditor('Tickets');
-      await events.lineItemAmountInput('Bus tickets').fill('30000');
-      await events.categoryDoneButton.click();
-      await expect(events.categoryEditorDialog).toHaveCount(0);
+    await test.step('The eye takes a cost out of the totals', async () => {
+      // The eye is the REVERSIBLE verb — "keep it, don't count it".
+      // The ✕ is the irreversible one.
+      await events.rowAsideButton('Hotel').click();
 
-      await expect(events.overBudgetHeadline).toHaveText(
-        expected.overBudgetHeadlines[0],
+      // Hotel's 40000 leaves the Total; only Tickets' 12000 remains.
+      await expect(events.stubTotal).toHaveText('৳ 12,000');
+      await expect(events.stubStillToPay).toHaveText('৳ 0');
+
+      // The eye stays lit so the cost can be counted again.
+      await expect(events.rowAsideButton('Hotel')).toHaveAttribute('aria-pressed', 'true');
+
+      // Put it back.
+      await events.rowAsideButton('Hotel').click();
+      await expect(events.stubTotal).toHaveText('৳ 52,000');
+    });
+
+    await test.step('The ✕ removes a cost, after confirming', async () => {
+      await events.rowRemoveButton('Hotel').click();
+
+      await expect(confirm.dialog).toBeVisible();
+      await expect(confirm.heading).toHaveText(
+        expected.deleteCategoryTitle.replace('{name}', 'Hotel'),
       );
+      await expect(confirm.body).toHaveText(expected.deleteCategoryBody);
+      await expect(confirm.dangerLine).toHaveText(expected.deleteCategoryDanger);
 
-      // The three figures.
-      for (const figure of expected.overBudgetFigures) {
-        await expect(events.overBudgetCallout.getByText(figure, { exact: true })).toBeVisible();
-      }
-      await expect(events.overBudgetCallout.getByText(expected.overBudgetAmount, { exact: true })).toBeVisible();
+      await confirm.confirm('Delete category');
+
+      // The row is gone and the totals moved.
+      await expect(events.rows).toHaveCount(1);
+      await expect(events.stubTotal).toHaveText('৳ 12,000');
     });
 
     await test.step('Open the event\'s date editor', async () => {
@@ -410,40 +444,6 @@ test.describe('Event Plan', () => {
 
       await events.editEventDialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(events.editEventDialog).toHaveCount(0);
-    });
-
-    await test.step('Delete a category and confirm', async () => {
-      // *Known gap* (FIN-L09): the confirm dialog raised from INSIDE
-      // the category editor renders at `z-40` while the editor is at
-      // `z-50`, so it lands UNDERNEATH the editor. Neither
-      // "Delete category" nor "Cancel" can be clicked — only Escape
-      // dismisses it, and that cancels the delete. A category can
-      // therefore never be deleted from the Event Plan.
-      //
-      // The dialog's COPY is asserted (it is what the user reads),
-      // and the unreachable outcome is asserted as the defect it is.
-      await events.openCategoryEditor('Hotel');
-
-      await events.deleteCategoryButton.click();
-
-      await expect(confirm.dialog).toBeVisible();
-      await expect(confirm.heading).toHaveText(
-        expected.deleteCategoryTitle.replace('{name}', 'Hotel'),
-      );
-      await expect(confirm.body).toHaveText(expected.deleteCategoryBody);
-      await expect(confirm.dangerLine).toHaveText(expected.deleteCategoryDanger);
-
-      // The confirm button is present but cannot be reached.
-      await expect(confirm.confirmButton('Delete category')).toBeVisible();
-
-      // Escape dismisses the confirm and leaves the editor open — the
-      // delete is cancelled.
-      await page.keyboard.press('Escape');
-      await expect(confirm.dialog).toHaveCount(0);
-
-      // The category survives.
-      await expect(events.categoryCard('Hotel')).toHaveCount(1);
-      await expect(events.detailHeading).toHaveText("Cox's Bazar trip");
     });
 
     await test.step('Delete the event and confirm', async () => {

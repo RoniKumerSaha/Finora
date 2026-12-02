@@ -29,7 +29,7 @@
  *
  * `Add all` and `Remove all` are always available in the header.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '../../domain/store';
 import { useConfirm } from '../ConfirmDialog';
 import type { EventPlan } from '../../domain/types';
@@ -88,6 +88,22 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
   // "Browse presets" any time.
   const [expanded, setExpanded] = useState(plan.categories.length === 0);
 
+  /* The panel also folds itself away the moment the first cost
+     lands. `useState` only seeds on mount, and the picker is
+     mounted BEFORE the user has added anything — so without this
+     the panel stayed open and swallowed the whole ticket. The ref
+     guards against yanking it shut under the user: once they have
+     opened it deliberately, it stays open. */
+  const openedByHand = useRef(false);
+  const hadCategories = useRef(plan.categories.length > 0);
+  useEffect(() => {
+    const has = plan.categories.length > 0;
+    if (has && !hadCategories.current && !openedByHand.current) {
+      setExpanded(false);
+    }
+    hadCategories.current = has;
+  }, [plan.categories.length]);
+
   const existing = plan.categories;
   const existingNames = useMemo(
     () => new Set(existing.map(c => c.name.toLowerCase())),
@@ -100,9 +116,21 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
     [activeKit],
   );
 
-  // Counts across the WHOLE catalog, not just the active kit — so the
-  // header chrome stays stable when the user flips tabs (no surprise
-  // numbers / chrome jumps).
+  /* The counter belongs to the KIT ON SCREEN.
+
+     It used to count across the whole catalog ("21 of 53 added")
+     while the grid showed one kit — two numbers that had no
+     relationship to each other, and the user could never tell which
+     of the 53 the 21 referred to. Now the count is the active
+     kit's: "6 of 9 added" beside nine tiles the user can see. */
+  const kitAdded = useMemo(
+    () => tiles.filter(t => existingNames.has(t.name.toLowerCase())).length,
+    [tiles, existingNames],
+  );
+  const kitMissing = tiles.length - kitAdded;
+
+  // The catalog-wide count still matters for the COLLAPSED headline,
+  // which speaks about the presets in the plan as a whole.
   const totalAcrossKits = PRESET_EVENT_CATEGORIES.length;
   const addedCount = useMemo(
     () => PRESET_EVENT_CATEGORIES.filter(p => existingNames.has(p.name.toLowerCase())).length,
@@ -165,18 +193,6 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
     });
   }
 
-  function addAllAcrossKits() {
-    const missing = PRESET_EVENT_CATEGORIES.filter(t => !existingNames.has(t.name.toLowerCase()));
-    if (missing.length === 0) return;
-    addTiles(missing);
-    showBanner({
-      kind: 'success',
-      what: `${missing.length} categor${missing.length === 1 ? 'y' : 'ies'} added across all kits`,
-      why: 'Dates suggested relative to the event, each with a starting line item. Tap any category below to adjust.',
-      fix: 'Remove what you don\u2019t need, or tap Save plan when you\u2019re done.',
-    });
-  }
-
   async function removeAllPresets() {
     const targets = existing.filter(c => {
       const key = c.name.toLowerCase();
@@ -206,10 +222,16 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
   return (
     <section
       aria-label="Quick add event categories"
-      className="rounded-card border border-border p-4 sm:p-5 flex flex-col gap-3"
+      className="rounded-card border border-border p-4 sm:p-5 flex flex-col gap-4"
       style={{ background: 'var(--surface-2)' }}
     >
-      {/* Header row — title + bulk actions + collapse toggle */}
+      {/* The head — the panel's name, its state, and the way in or
+          out. ONE row. The old panel had a second row of bulk
+          actions here, and then a THIRD row of kit chips below
+          that; the three rows competed with each other and the
+          user could not tell which button did what. Now the kit
+          chips are the only kit control, and the bulk actions
+          live with the kit they act on. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0 flex items-center gap-3">
           <div
@@ -245,77 +267,51 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
             </div>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
-          {missingCount > 0 && (
-            <>
-              <button
-                type="button"
-                onClick={addAll}
-                title={`Add every missing ${EVENT_KIT_LABELS[activeKit]} preset`}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold transition bg-surface border border-border text-ink hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              >
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
-                  <path d="M2 6 L5 9 L10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-                Add {EVENT_KIT_LABELS[activeKit]} kit
-              </button>
-              {(() => {
-                // Only show the cross-kit "Add all" affordance when there
-                // are missing categories from OTHER kits — otherwise it
-                // duplicates the kit-scoped button.
-                const missingOtherKits = PRESET_EVENT_CATEGORIES.filter(
-                  p => p.kit !== activeKit && !existingNames.has(p.name.toLowerCase()),
-                );
-                if (missingOtherKits.length === 0) return null;
-                return (
-                  <button
-                    type="button"
-                    onClick={addAllAcrossKits}
-                    title={`Add ${missingOtherKits.length} more preset${missingOtherKits.length === 1 ? '' : 's'} from other kits`}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-medium transition bg-surface border border-border text-muted hover:text-ink hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                  >
-                    + Add all kits ({missingOtherKits.length})
-                  </button>
-                );
-              })()}
-            </>
-          )}
-          {addedCount > 0 && (
-            <button
-              type="button"
-              onClick={removeAllPresets}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold transition bg-surface border border-border text-muted hover:text-danger hover:border-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
-            >
-              <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
-                <path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-              Remove all
-            </button>
-          )}
+        <div className="flex items-center gap-2 flex-wrap min-w-0">
+          {/* The disclosure.
+
+              It used to be a SOLID PRIMARY button — a bright green
+              block that out-shouted everything else on the ticket,
+              including the money. But green is the app's colour for
+              "this is money" and "this is active": the kit chip, the
+              tiles' plus signs, the paid figures. Spending it on a
+              disclosure spends it on nothing.
+
+              So it is an OUTLINE, in the same quiet language as the
+              "✓ Add Generic kit" button below it. The green arrives
+              on hover and on focus, when the user has actually
+              reached for it — which is the only moment it should
+              be loud.
+
+              The caret points the way the panel will move: DOWN
+              when it is closed (there is something below to open),
+              UP when it is open (there is something above to
+              close). */}
           <button
             type="button"
-            onClick={() => setExpanded(v => !v)}
+            onClick={() => { openedByHand.current = true; setExpanded(v => !v); }}
             aria-expanded={expanded}
             className={[
-              'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold transition',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
-              expanded
-                ? 'bg-surface border border-border text-ink hover:border-primary'
-                : 'bg-primary text-primary-on border border-primary hover:opacity-90',
+              'group inline-flex items-center gap-2 px-3 py-1.5 rounded-btn t-12 font-semibold whitespace-nowrap transition',
+              'bg-transparent border border-border text-muted',
+              'hover:border-primary hover:text-primary',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:border-primary focus-visible:text-primary',
             ].join(' ')}
           >
             {expanded ? (
               <>
                 Collapse
-                <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden>
-                  <path d="M3 4.5 L6 7.5 L9 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden
+                  className="transition-transform duration-200 group-hover:-translate-y-px">
+                  <path d="M3 4.5 L6 7.5 L9 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </>
             ) : (
               <>
                 Browse presets
-                <svg width="10" height="10" viewBox="0 0 12 12" fill="none" aria-hidden>
-                  <path d="M3 7.5 L6 4.5 L9 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden
+                  className="transition-transform duration-200 group-hover:translate-y-px">
+                  <path d="M3 7.5 L6 4.5 L9 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </>
             )}
@@ -325,10 +321,13 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
 
       {expanded && (
         <>
-          {/* Kit selector — strip of pills above the tile grid. The
-              active kit's tiles render below; flipping the pill keeps
-              the same Add all / Remove all chrome. "Generic" is always
-              last so the user has a non-archetype fallback. */}
+          {/* The kit strip — the ONLY kit control.
+
+              Each chip carries its own progress ("3/16"), so the
+              user can see at a glance which kit they have already
+              worked through. The chips are also the scope of the
+              panel's actions: the button below acts on the kit
+              that is lit, and says so by name. */}
           <div
             role="tablist"
             aria-label="Event kit"
@@ -337,9 +336,7 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
             {KIT_ORDER.map(kit => {
               const isActive = kit === activeKit;
               const kitTotal = PRESET_EVENT_CATEGORIES.filter(p => p.kit === kit).length;
-              // Number of this kit's tiles already added to the plan —
-              // shows progress per kit.
-              const kitAdded = PRESET_EVENT_CATEGORIES.filter(
+              const kitCount = PRESET_EVENT_CATEGORIES.filter(
                 p => p.kit === kit && existingNames.has(p.name.toLowerCase()),
               ).length;
               return (
@@ -366,35 +363,65 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
                         : 'bg-surface-2 text-muted',
                     ].join(' ')}
                   >
-                    {kitAdded}/{kitTotal}
+                    {kitCount}/{kitTotal}
                   </span>
                 </button>
               );
             })}
           </div>
 
-          {/* Expanded-mode bulk action — same "Remove all" handler as
-              the header button. Sits above the grid as a small footer
-              so it doesn't compete with the tiles for attention. */}
-          {addedCount > 0 && (
-            <div className="flex items-center justify-between gap-2 pt-1">
-              <div className="t-11 text-muted">
-                <b className="text-ink">{addedCount}</b> of {totalAcrossKits} added
-              </div>
-              <button
-                type="button"
-                onClick={removeAllPresets}
-                className="inline-flex items-center gap-1.5 t-11 font-semibold text-muted hover:text-danger transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40 rounded-sm underline-offset-2 hover:underline"
-              >
-                <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
-                  <path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                </svg>
-                Remove all added
-              </button>
-            </div>
-          )}
+          {/* The kit's own actions — one row, sitting with the kit
+              it acts on.
 
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 pt-1">
+                  The old panel spread these across two places: a
+                  header row that said "Add Generic kit" while the
+                  grid below showed the Generic kit, and a footer
+                  that said "Remove all added" beside a header
+                  button that said "Remove all" and did exactly the
+                  same thing. Two names for one action is a bug in
+                  the interface, not a choice.
+
+                  So: one button that adds the lit kit, one that
+                  removes everything the presets added, and the
+                  counter between them describes the kit on screen
+                  — "6 of 9 added" beside nine visible tiles. */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/60">
+            <div className="t-12 text-muted">
+              <b className="text-ink">{kitAdded}</b> of {tiles.length} added
+              <span className="text-muted-2"> · {EVENT_KIT_LABELS[activeKit]} kit</span>
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              {kitMissing > 0 && (
+                <button
+                  type="button"
+                  onClick={addAll}
+                  title={`Add every missing ${EVENT_KIT_LABELS[activeKit]} preset`}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold whitespace-nowrap transition bg-surface border border-border text-ink hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                >
+                  <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
+                    <path d="M2 6 L5 9 L10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                  Add {EVENT_KIT_LABELS[activeKit]} kit
+                </button>
+              )}
+              {addedCount > 0 && (
+                <button
+                  type="button"
+                  onClick={removeAllPresets}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold whitespace-nowrap transition bg-surface border border-border text-muted hover:text-danger hover:border-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
+                >
+                  <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
+                    <path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
+                  Remove all added
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* The tiles. Four columns, not five — at five the names
+              truncated to "Ven…", which is no name at all. */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
             {tiles.map(tile => {
               const added = existingNames.has(tile.name.toLowerCase());
               const suggested = tile.suggestedOffsetDays;
@@ -434,7 +461,7 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
                       {tile.name}
                     </span>
                     <span className="block t-10 text-muted truncate">
-                      {added ? 'Tap to remove' : tile.hint}
+                      {added ? 'Added' : offsetHint}
                     </span>
                   </span>
                   {added ? (
@@ -465,16 +492,9 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
             })}
           </div>
 
-          {/* Active-kit summary footer — tells the user the active kit
-              (so they know where they are when flipping tabs) and the
-              seeding rule (so they know what to expect). Drawn AFTER
-              the grid so the first thing in the panel is "what can I
-              add", and the last thing is "what just happened". */}
-          <div className="t-11 text-muted pt-2 border-t border-border/60 flex flex-wrap gap-x-4 gap-y-1">
-            <span>
-              <b className="text-ink">{EVENT_KIT_LABELS[activeKit]}</b> kit
-              {tiles.length > 0 ? ` · ${tiles.length} preset${tiles.length === 1 ? '' : 's'}` : ''}
-            </span>
+          {/* The seeding rule — one line, so the user knows what to
+              expect from a tile's date. */}
+          <div className="t-11 text-muted pt-3 border-t border-border/60 flex flex-wrap gap-x-4 gap-y-1">
             <span>
               Dates land at <b className="text-ink">event date + offset</b>. Adjust per category.
             </span>

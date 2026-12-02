@@ -3,27 +3,25 @@
  * `/plan/event/:id` (the detail).
  *
  * `src/screens/EventPlanScreen.tsx` — the list:
- *   - H1 "Plan an event", sub "Weddings, trips, Eid, anything with a
- *     date and a budget. Each event is its own scratchpad."
- *   - a "+ New event" button that reveals an inline create form
- *     (emoji picker, "Event name", "Event date", "Unallocated
- *     (optional)", "Create event" / "Cancel")
- *   - one `<a class="card card-link">` per event, showing the emoji,
- *     the name, the date + "N days to go" / "N days ago", a progress
- *     bar, an "Allocated / Budget" pill, a percentage pill, and a
- *     category count.
+ *   - H1 "Plan an event" and a "+ New event" button that reveals an
+ *     inline create form (the HEAD of a ticket): an emoji picker,
+ *     "Event name", "Event date", "Unallocated (optional)", and
+ *     "Create event" / "Cancel".
+ *   - one `.event-card` per event — a TICKET STUB: the emoji and the
+ *     name at the top, the date and the countdown, the money (Total
+ *     and Still to pay), a status line, and a punched countdown in
+ *     the foot.
  *   - the empty state reads "Plan your first event".
  *
  * `src/screens/EventPlanDetailScreen.tsx` — the detail:
- *   - H1 is the event's name; the sub-line carries the total budget
- *     and the "Days to go" figure.
- *   - a summary strip with the "Allocated", "Paid" and "Days to go"
- *     pills.
- *   - a timeline rail on the left, one card per category on the
- *     right. Each category card shows the emoji, the name, a status
- *     chip ("Paid in full" / "N days overdue" / "Due in N days" /
- *     the date), a progress bar, and a footer with the spent figure,
- *     the budget, and an "N of M paid" pill.
+ *   - ONE `.event-ticket`: a BODY (the itinerary) and a STUB (the
+ *     money, torn off along the perforation).
+ *   - the body's rows are `.event-row` — a date stamp, the name, a
+ *     "Next up" flag, the urgency phrase, the figure, and two verbs
+ *     (the eye = set aside, the ✕ = remove).
+ *   - the stub carries the punched countdown (`.event-punch`), the
+ *     Total / Paid / Still-to-pay rows (`.event-stubrow`), and the
+ *     one closing sentence (`.event-stubnote`).
  *
  * The event's TOTAL budget is derived from `Σ category.budget` — the
  * "Unallocated" input on the create form seeds a single "🪙
@@ -38,14 +36,6 @@ export class EventPlansPage extends BasePage {
   /** The list screen's H1. */
   get heading(): Locator {
     return this.page.getByRole('heading', { level: 1, name: 'Plan an event' });
-  }
-
-  /** The list screen's sub-line. */
-  get subLine(): Locator {
-    return this.page.getByText(
-      'Weddings, trips, Eid, anything with a date and a budget. Each event is its own scratchpad.',
-      { exact: true },
-    );
   }
 
   /**
@@ -69,14 +59,14 @@ export class EventPlansPage extends BasePage {
       .getByRole('button', { name: /\+ ?New event/ });
   }
 
-  /** Every event card. */
+  /** Every event card — a ticket stub on the list. */
   get cards(): Locator {
-    return this.page.locator('a.card-link');
+    return this.page.locator('.event-card');
   }
 
   /** An event card, by its name. */
   card(name: string): Locator {
-    return this.page.locator('a.card-link').filter({ hasText: name }).first();
+    return this.page.locator('.event-card').filter({ hasText: name }).first();
   }
 
   /** The empty-state heading. */
@@ -107,38 +97,43 @@ export class EventPlansPage extends BasePage {
    *
    * The date and the relative-day phrase are one string, so the whole
    * line is matched. For a past-dated event the app swaps the phrase
-   * for "N days ago".
+   * for "N days past".
    */
   cardDateLine(name: string): Locator {
-    return this.card(name).locator('div.t-12.text-muted').first();
+    return this.card(name).locator('.event-card__when');
   }
 
   /**
-   * An event card's "Allocated / Budget" pill.
+   * An event card's "Total" figure.
    *
-   * The pill renders the allocated figure, a slash and the budget as
-   * separate spans, so the whole pill is matched on its text.
+   * The card stacks the money — the label above, the figure below —
+   * so both figures land on the card's ONE right edge.
    */
-  cardBudgetPill(name: string): Locator {
-    return this.card(name).locator('span.rounded-pill').first();
+  cardTotal(name: string): Locator {
+    return this.card(name).locator('.event-card__fign').first();
   }
 
-  /**
-   * An event card's percentage pill.
-   *
-   * The second pill carries the percentage and its verb — "46% of
-   * budget" — or "No budget" when the event has no budget at all.
-   */
-  cardPercentagePill(name: string): Locator {
-    return this.card(name).locator('span.rounded-pill').nth(1);
+  /** An event card's "Still to pay" figure. */
+  cardStillToPay(name: string): Locator {
+    return this.card(name).locator('.event-card__fign').nth(1);
   }
 
-  /** An event card's category-count line. */
-  cardCategoryCount(name: string): Locator {
-    return this.card(name).locator('div.flex.justify-between.t-12.text-muted.tabular');
+  /** An event card's status line — "N overdue" / "N due soon" / "N costs". */
+  cardStatus(name: string): Locator {
+    return this.card(name).locator('.event-card__status');
+  }
+
+  /** An event card's countdown figure. */
+  cardCountdown(name: string): Locator {
+    return this.card(name).locator('.event-card__countn');
   }
 
   // ── Create form ──
+
+  /** The create form — the HEAD of a ticket. */
+  get createForm(): Locator {
+    return this.page.locator('.event-form');
+  }
 
   get eventNameInput(): Locator {
     return this.page.getByLabel('Event name');
@@ -162,9 +157,34 @@ export class EventPlansPage extends BasePage {
 
   // ── Detail screen ──
 
-  /** The detail screen's H1 — the event's name. */
-  get detailHeading(): Locator {
-    return this.page.getByRole('heading', { level: 1 });
+  /** The whole ticket sheet. */
+  get ticket(): Locator {
+    return this.page.locator('.event-ticket');
+  }
+
+  /** The ticket's BODY — the itinerary. */
+  get ticketBody(): Locator {
+    return this.page.locator('.event-ticket__body');
+  }
+
+  /** The ticket's STUB — the money, torn off along the perforation. */
+  get ticketStub(): Locator {
+    return this.page.locator('.event-ticket__stub');
+  }
+
+  /** The ticket's name — the event's name. */
+  get ticketName(): Locator {
+    return this.page.locator('.event-ticket__name');
+  }
+
+  /** The ticket's serial — "Ticket No. EV-2026-03". */
+  get ticketSerial(): Locator {
+    return this.page.locator('.event-ticket__serial');
+  }
+
+  /** The ticket's stamp — "Boarding" / "Today" / "Landed". */
+  get ticketStamp(): Locator {
+    return this.page.locator('.event-ticket__stamp');
   }
 
   /** The detail's "← Events" back link. */
@@ -177,178 +197,152 @@ export class EventPlansPage extends BasePage {
     return this.page.getByRole('button', { name: 'Edit event details' });
   }
 
-  /**
-   * The header's "Days to go" / "Days ago" figure.
-   *
-   * The label and the number are separate nodes, so the number is
-   * found as the element's sibling.
-   */
+  // ── The countdown ──
+
+  /** The punched countdown's day count. */
   get daysToGoValue(): Locator {
-    return this.page
-      .locator('div.text-right')
-      .locator('div.t-22');
+    return this.page.locator('.event-punch__n');
+  }
+
+  /** One hole per day in the punched countdown. */
+  get punchHoles(): Locator {
+    return this.page.locator('.event-punch__h');
+  }
+
+  // ── The stub's money ──
+
+  /**
+   * The stub's "Total" figure.
+   *
+   * The three stub rows are `.event-stubrow`; the big one (Still to
+   * pay) carries `--big` and is the LAST of the three.
+   */
+  get stubTotal(): Locator {
+    return this.page.locator('.event-stubrow').first().locator('.event-stubrow__n');
+  }
+
+  /** The stub's "Paid" figure. */
+  get stubPaid(): Locator {
+    return this.page.locator('.event-stubrow').nth(1).locator('.event-stubrow__n');
+  }
+
+  /** The stub's "Still to pay" figure — the fare. */
+  get stubStillToPay(): Locator {
+    return this.page.locator('.event-stubrow--big .event-stubrow__n');
+  }
+
+  /** The stub's one closing sentence. */
+  get stubNote(): Locator {
+    return this.page.locator('.event-stubnote');
+  }
+
+  // ── The itinerary ──
+
+  /**
+   * Every itinerary row.
+   *
+   * ⚠️ The "Add a cost" button is NOT a row — it lives outside
+   * `.event-row`, so no filter is needed.
+   */
+  get rows(): Locator {
+    return this.page.locator('.event-row');
+  }
+
+  /** An itinerary row, by its cost name. */
+  row(name: string): Locator {
+    return this.page.locator('.event-row').filter({ hasText: name }).first();
+  }
+
+  /** A row's name button — clicking it opens the editor. */
+  rowName(name: string): Locator {
+    return this.page.locator('.event-row__name').filter({ hasText: name }).first();
+  }
+
+  /** A row's date stamp — the day over the month. */
+  rowDateStamp(name: string): Locator {
+    return this.page.locator('.event-datestamp').filter({
+      has: this.page.locator('xpath=../..').filter({ hasText: name }),
+    }).first();
+  }
+
+  /** A row's urgency phrase — "In 10 days", "3 days overdue", "Paid in full". */
+  rowUrgency(name: string): Locator {
+    return this.page.locator('.event-row__stamp').filter({
+      has: this.page.locator('xpath=../..').filter({ hasText: name }),
+    }).first();
+  }
+
+  /** A row's money figure — what's left on that cost. */
+  rowFigure(name: string): Locator {
+    return this.page.locator('.event-row__fig').filter({
+      has: this.page.locator('xpath=../..').filter({ hasText: name }),
+    }).first();
+  }
+
+  /** The "Next up" flag on the row. */
+  rowNextFlag(name: string): Locator {
+    return this.row(name).locator('.event-nextflag');
+  }
+
+  /** A row's eye — "keep it, don't count it". */
+  rowAsideButton(name: string): Locator {
+    return this.page.getByRole('button', { name: `Set aside ${name}` })
+      .or(this.page.getByRole('button', { name: `Count ${name} again` }));
+  }
+
+  /** A row's ✕ — removes the cost. */
+  rowRemoveButton(name: string): Locator {
+    return this.page.getByRole('button', { name: `Remove ${name}` });
+  }
+
+  /** A row's caret — opens the line items. */
+  rowCaret(name: string): Locator {
+    return this.page.getByRole('button', { name: `Show line items for ${name}` })
+      .or(this.page.getByRole('button', { name: `Hide line items for ${name}` }));
+  }
+
+  /** A row's line items. */
+  rowItems(name: string): Locator {
+    return this.row(name).locator('.event-item');
+  }
+
+  /** A line item's tick — marks it paid. */
+  itemTick(label: string): Locator {
+    return this.page.getByRole('button', { name: `Mark ${label} as paid` })
+      .or(this.page.getByRole('button', { name: `Mark ${label} as unpaid` }));
   }
 
   /**
-   * The detail's sub-line — the event date and the derived total.
+   * A line item's AMOUNT field — editable in place on the row.
    *
-   * Reads "15 Jun 2030 · ৳ 52,000 total (sum of categories)" once the
-   * event has categories, and "15 Jun 2030 · No budget yet — add
-   * categories to set one" before any exist.
+   * The field's accessible name is "Amount for {label}".
    */
-  get detailSubLine(): Locator {
-    return this.page
-      .locator('div.text-muted')
-      .filter({ hasText: /total \(sum of categories\)|No budget yet/ })
-      .first();
+  itemAmount(label: string): Locator {
+    return this.page.getByRole('spinbutton', { name: `Amount for ${label}` });
   }
 
-  /** The summary strip's "Allocated" pill. */
-  get allocatedPill(): Locator {
-    return this.summaryStrip
-      .locator('span.rounded-pill')
-      .filter({ has: this.page.getByText('Allocated', { exact: true }) })
-      .first();
+  /** The "Add a cost" button — opens the new-cost composer. */
+  get addCostButton(): Locator {
+    return this.page.getByRole('button', { name: /Add a cost/ });
   }
 
-  /** The summary strip's "Paid" pill. */
-  get paidPill(): Locator {
-    return this.summaryStrip
-      .locator('span.rounded-pill')
-      .filter({ has: this.page.getByText('Paid', { exact: true }) })
-      .first();
+  // ── New-cost composer ──
+
+  /** The composer's name field. */
+  get newCostNameInput(): Locator {
+    return this.page.getByPlaceholder('Cost name — e.g. Venue');
   }
 
-  /**
-   * The summary strip's "Days to go" / "Days ago" pill.
-   *
-   * For a past-dated event the app swaps the label to "Days ago".
-   */
-  get daysToGoPill(): Locator {
-    return this.summaryStrip
-      .locator('span.rounded-pill')
-      .filter({ has: this.page.getByText(/^(Days to go|Days ago)$/, { exact: true }) })
-      .first();
-  }
-
-  /**
-   * The summary strip — the card holding the Allocated / Paid /
-   * Days-to-go pills.
-   *
-   * ⚠️ The header ALSO renders a "Days to go" label (next to the big
-   * number), so a bare `getByText('Days to go')` is ambiguous. Scope
-   * the pills to the strip.
-   */
-  get summaryStrip(): Locator {
-    return this.page
-      .locator('div.card')
-      .filter({ has: this.page.getByText('Allocated', { exact: true }) })
-      .filter({ has: this.page.getByText('Paid', { exact: true }) })
-      .first();
-  }
-
-  /**
-   * The header's "Days to go" / "Days ago" figure — the big number.
-   *
-   * The label and the number are separate nodes, so the number is the
-   * `t-22` child of the header's right-hand block.
-   */
-  get headerDaysValue(): Locator {
-    return this.page.locator('div.text-right').locator('div.t-22');
-  }
-
-  /**
-   * Every category card on the detail screen.
-   *
-   * ⚠️ The "+ New category" button shares the `card-flat` class with
-   * the real category cards, so it has to be filtered out or every
-   * count assertion is off by one.
-   */
-  get categoryCards(): Locator {
-    return this.page
-      .locator('button.card-flat')
-      .filter({ hasNotText: '+ New category' });
-  }
-
-  /** A category card, by its name. */
-  categoryCard(name: string): Locator {
-    return this.categoryCards.filter({ hasText: name }).first();
-  }
-
-  /** The timeline rail's header. */
-  get timelineHeader(): Locator {
-    return this.page.getByText(/^Timeline( \(past\))?$/, { exact: true }).first();
-  }
-
-  /** The "Event completed" callout — only present when every item is paid. */
-  get completedCallout(): Locator {
-    return this.page.getByText('Event completed', { exact: true });
-  }
-
-  /** The over-budget callout's headline. */
-  get overBudgetHeadline(): Locator {
-    return this.page.getByText(/^(Paid past the budget|Categories sum past the budget)$/);
-  }
-
-  /**
-   * The over-budget callout — the card holding the headline and the
-   * Budget / Allocated / Over by figures.
-   *
-   * ⚠️ The summary strip ALSO carries an "Allocated" label, so the
-   * callout is scoped by its headline.
-   */
-  get overBudgetCallout(): Locator {
-    return this.page
-      .locator('div.card')
-      .filter({ has: this.overBudgetHeadline })
-      .first();
-  }
-
-  // ── Category cards ──
-
-  /**
-   * A category card's status chip.
-   *
-   * The chip is one of "Paid in full", "N days overdue",
-   * "Due in N days" or a bare date. It lives inside the card's
-   * title row, next to the category name.
-   */
-  categoryStatusChip(name: string): Locator {
-    return this.categoryCard(name).locator('span.rounded-pill').first();
-  }
-
-  /**
-   * A category card's footer pill — "N of M paid".
-   *
-   * The footer pill carries the paid count, an optional "· date"
-   * suffix, and a coloured dot, so the text is matched loosely.
-   */
-  categoryPaidPill(name: string): Locator {
-    return this.categoryCard(name).locator('span.rounded-pill').last();
-  }
-
-  /** The "+ New category" button. */
-  get newCategoryButton(): Locator {
-    return this.page.getByRole('button', { name: '+ New category' });
-  }
-
-  // ── New-category inline form ──
-
-  /** The inline new-category form's name field. */
-  get newCategoryNameInput(): Locator {
-    return this.page.getByPlaceholder('Category name');
-  }
-
-  /** The inline new-category form's due-date field. */
-  get newCategoryDueDateInput(): Locator {
+  /** The composer's due-date field. */
+  get newCostDueDateInput(): Locator {
     return this.page.getByLabel('Due date (optional)');
   }
 
-  get saveCategoryButton(): Locator {
-    return this.page.getByRole('button', { name: 'Save category' });
+  get saveCostButton(): Locator {
+    return this.page.getByRole('button', { name: 'Add cost' });
   }
 
-  get cancelCategoryButton(): Locator {
+  get cancelCostButton(): Locator {
     return this.page.getByRole('button', { name: 'Cancel', exact: true });
   }
 
@@ -369,11 +363,6 @@ export class EventPlansPage extends BasePage {
     return this.categoryEditorDialog.locator('#cat-editor-title');
   }
 
-  /** The category editor's status pill. */
-  get categoryEditorStatusPill(): Locator {
-    return this.categoryEditorDialog.locator('span.rounded-pill').first();
-  }
-
   /** The category editor's budget field. */
   get categoryBudgetInput(): Locator {
     return this.categoryEditorDialog.getByLabel('Budget', { exact: true });
@@ -384,9 +373,23 @@ export class EventPlansPage extends BasePage {
     return this.categoryEditorDialog.getByLabel('Spent', { exact: true });
   }
 
-  /** The "Spent" field's hint — "Sum of all line items below." */
-  get categorySpentHint(): Locator {
-    return this.categoryEditorDialog.getByText('Sum of all line items below.', { exact: true });
+  /**
+   * The editor's prompt for an untouched line item — "Tap the amount
+   * field to set the cost for this category."
+   *
+   * It only appears when the cost has exactly ONE line item and that
+   * item is still at 0 and unpaid — the seeded "Main cost".
+   */
+  get categorySeededLinePrompt(): Locator {
+    return this.categoryEditorDialog.getByText(
+      'Tap the amount field to set the cost for this category.',
+      { exact: true },
+    );
+  }
+
+  /** The editor's budget-state pill — "Budget set" / "No budget". */
+  get categoryBudgetPill(): Locator {
+    return this.categoryEditorDialog.locator('span.rounded-pill').first();
   }
 
   /** The category editor's due-date field. */
@@ -492,39 +495,6 @@ export class EventPlansPage extends BasePage {
     return this.editEventDialog.getByRole('button', { name: 'Save changes' });
   }
 
-  // ── timeline ──
-
-  /** A timeline marker label — "today", "tomorrow", "in N days", "N days ago". */
-  timelineLabel(text: string): Locator {
-    return this.page.getByText(text, { exact: true });
-  }
-
-  /**
-   * Every timeline marker row.
-   *
-   * Each marker is a row in the left rail: a dot, the category's
-   * name, and a secondary line with the relative day and the short
-   * date ("tomorrow · Jun 11"). The rail's own container is
-   * `relative flex flex-col gap-3.5`, and every marker inside it is a
-   * `flex items-center gap-3` row.
-   */
-  get timelineMarkers(): Locator {
-    return this.page
-      .locator('div.relative.flex.flex-col.gap-3\\.5')
-      .locator('div.flex.items-center.gap-3');
-  }
-
-  /**
-   * A timeline marker's secondary line — the relative day and the
-   * short date, e.g. "tomorrow · Jun 11".
-   *
-   * The event's own anchor reads "Event · tomorrow · Jun 11"; the
-   * category markers read "tomorrow · Jun 11".
-   */
-  timelineMarkerLabel(text: string): Locator {
-    return this.page.getByText(text, { exact: false });
-  }
-
   // ── navigation ──
 
   async gotoList(): Promise<void> {
@@ -564,34 +534,34 @@ export class EventPlansPage extends BasePage {
   }
 
   /**
-   * Add a category through the inline form.
+   * Add a cost through the inline composer.
    *
-   * The form only renders while a draft is open, so the name field is
-   * the reliable signal that it opened.
+   * The composer only renders while a draft is open, so the name
+   * field is the reliable signal that it opened.
    */
-  async addCategory(input: { name: string; dueDate?: string }): Promise<void> {
-    await this.newCategoryButton.click();
-    await this.newCategoryNameInput.fill(input.name);
+  async addCost(input: { name: string; dueDate?: string }): Promise<void> {
+    await this.addCostButton.click();
+    await this.newCostNameInput.fill(input.name);
     if (input.dueDate !== undefined) {
-      await this.newCategoryDueDateInput.fill(input.dueDate);
+      await this.newCostDueDateInput.fill(input.dueDate);
     }
-    await this.saveCategoryButton.click();
-    await this.newCategoryNameInput.waitFor({ state: 'detached' });
+    await this.saveCostButton.click();
+    await this.newCostNameInput.waitFor({ state: 'detached' });
   }
 
   /**
-   * Open the editor for a category.
+   * Open the editor for a cost.
    *
-   * The category card itself is the click target — the grid has no
-   * dedicated "edit" button.
+   * The row's NAME is the click target — the row has no dedicated
+   * "edit" button.
    */
-  async openCategoryEditor(name: string): Promise<void> {
-    await this.categoryCard(name).click();
+  async openCostEditor(name: string): Promise<void> {
+    await this.rowName(name).click();
     await this.categoryEditorDialog.waitFor({ state: 'visible' });
   }
 
   /**
-   * Add a line item to the open category editor.
+   * Add a line item to the open cost editor.
    *
    * The composer commits on Enter or on the ✓ button; the button is
    * disabled until a label is typed, so the label must land first.

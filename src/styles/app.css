@@ -5720,6 +5720,1245 @@ main > * {
 }
 
 /* ============================================================
+   THE EVENT TICKET (.event-ticket)
+
+   An event is a JOURNEY you take once. So the event planner is a
+   TRAVEL TICKET — a card with a perforated stub torn off along
+   the right edge.
+
+   The STUB is the money. It carries the total, what is still to
+   pay, and the closing sentence, in the space where a ticket
+   prints its fare. Tear it off and you have the receipt. Keep it
+   and the ticket is still whole.
+
+   The BODY is the itinerary — the costs, in date order, with the
+   date as a stamped corner on each one.
+
+   The countdown is a PUNCHED HOLE in the stub: the days are
+   punched out of the ticket, one per day, and the last one is
+   still to come. A countdown you can count with your eyes.
+
+   The alignment rule, inherited from the rest of the document
+   family: every money figure lands on ONE right edge, and the
+   row verbs float OVER that edge so they cannot push the numbers
+   sideways.
+   ============================================================ */
+
+.event-ticket {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 216px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface-3);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 46%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card), var(--card-inset);
+  font-family: var(--font-receipt);
+}
+@media (max-width: 860px) {
+  .event-ticket { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---- The body — the itinerary ---- */
+.event-ticket__body {
+  padding: 22px 22px 24px;
+  min-width: 0;
+}
+
+.event-ticket__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+.event-ticket__name {
+  font-size: var(--r-22);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  line-height: 1.15;
+}
+.event-ticket__serial {
+  font-size: var(--r-10);
+  color: var(--muted);
+  letter-spacing: var(--tracking-wide);
+  margin-top: 6px;
+  text-transform: uppercase;
+}
+.event-ticket__when {
+  font-size: var(--r-12);
+  color: var(--ink);
+  margin-top: 9px;
+}
+.event-ticket__stamp {
+  flex: none;
+  font-size: var(--r-11);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border: 2px solid var(--muted);
+  color: var(--muted);
+  border-radius: 4px;
+  transform: rotate(-4deg);
+  white-space: nowrap;
+}
+.event-ticket__stamp--open {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+/* ---- The stub — the money, torn off along the perforation ---- */
+.event-ticket__stub {
+  position: relative;
+  padding: 22px 20px 24px;
+  background: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--accent) 9%, var(--surface-2)),
+    var(--surface-2) 62%
+  );
+  border-left: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+  display: flex;
+  flex-direction: column;
+}
+/* The tear — the perforation's teeth on the stub's edge. */
+.event-ticket__stub::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 0;
+  bottom: 0;
+  width: 10px;
+  background-image: radial-gradient(circle at 5px 6px, var(--bg) 4.2px, transparent 4.6px);
+  background-size: 10px 14px;
+}
+@media (max-width: 860px) {
+  .event-ticket__stub {
+    border-left: 0;
+    border-top: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+    padding-top: 26px;
+  }
+  .event-ticket__stub::before {
+    left: 0;
+    right: 0;
+    top: -5px;
+    bottom: auto;
+    width: auto;
+    height: 10px;
+    background-image: radial-gradient(circle at 6px 5px, var(--bg) 4.2px, transparent 4.6px);
+    background-size: 14px 10px;
+  }
+}
+
+/* ---- THE PUNCHED COUNTDOWN ----
+
+   The days are punched out of the stub, one hole per day, and the
+   LAST hole is lit — that is the day. Thirty holes is a lot, so
+   they wrap into rows. It is a countdown you can count with your
+   eyes. */
+.event-punch { margin-top: 18px; }
+.event-punch__k {
+  font-size: var(--r-10);
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.event-punch__grid {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin-top: 9px;
+}
+.event-punch__h {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  background: transparent;
+}
+.event-punch__h--last {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.event-punch__n {
+  margin-top: 10px;
+  font-size: var(--r-30);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.event-punch__n--soon { color: var(--warn); }
+.event-punch__n--now { color: var(--accent); }
+.event-punch__n--past { color: var(--danger); }
+.event-punch__w {
+  margin-top: 6px;
+  font-size: var(--r-11);
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: var(--tracking-narrow);
+  text-transform: uppercase;
+}
+
+/* ---- The stub's money ---- */
+.event-stubrow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px dashed color-mix(in srgb, var(--ink) 14%, transparent);
+}
+.event-stubrow:first-of-type { margin-top: 22px; }
+.event-stubrow:last-of-type { border-bottom: 0; }
+.event-stubrow__k {
+  font-size: var(--r-10);
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  /* The label never wraps — "STILL TO PAY" is three words on one
+     line, not one word per line. The stub is narrow, so the label
+     takes what it needs and the figure gets the rest. */
+  white-space: nowrap;
+}
+.event-stubrow__n {
+  font-size: var(--r-18);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The fare — printed on its OWN line.
+
+   A real ticket prints its fare large and alone, with the label
+   above it. That is also the only way the number fits: the stub is
+   216px wide with 20px of padding, so a six-figure taka amount and
+   the words "STILL TO PAY" can never share a line. Stacked, the
+   figure gets the full 176px and still lands on the stub's right
+   edge. */
+.event-stubrow--big {
+  display: block;
+  padding-top: 14px;
+  margin-top: 6px;
+  border-top: 1px solid var(--ink);
+  border-bottom: 0;
+}
+.event-stubrow--big .event-stubrow__k {
+  color: var(--ink);
+  font-size: var(--r-11);
+  display: block;
+}
+.event-stubrow--big .event-stubrow__n {
+  font-size: var(--r-26);
+  letter-spacing: var(--tracking-tight);
+  color: var(--accent);
+  display: block;
+  text-align: right;
+  margin-top: 3px;
+}
+
+/* The closing sentence, printed on the stub like a ticket's terms. */
+.event-stubnote {
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: var(--r-12);
+  color: var(--muted);
+  line-height: 1.5;
+}
+.event-stubnote b { color: var(--ink); font-weight: 700; }
+.event-stubnote--past b { color: var(--danger-title); }
+.event-stubnote--warn b { color: var(--warn); }
+
+.event-stubfoot {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 14%, transparent);
+  font-size: var(--r-10);
+  color: var(--muted-2);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+/* ---- The itinerary rows ---- */
+.event-itin {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-2);
+}
+
+/* The row.
+
+   A row has TWO parts: the HEADLINE (caret, date stamp, name,
+   figure, verbs) and, when it is open, the LINE ITEMS below it.
+   The split matters — the caret and the two verbs float over the
+   row's right edge, so they need something to float over. If they
+   floated over the whole row they would drift downward the moment
+   the items opened underneath them. */
+.event-row {
+  position: relative;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border-2);
+  transition: background 200ms ease;
+}
+.event-row:last-of-type { border-bottom: 0; }
+
+/* The headline — the grid. */
+.event-row__line {
+  position: relative;
+  display: grid;
+  grid-template-columns: 14px 58px minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: center;
+}
+.event-row__main { min-width: 0; }
+
+/* The hover — the row leans in.
+
+   A ledger row cannot LIFT: it would collide with the row above
+   and the row below. So the lean is expressed three ways instead —
+   a tone bar grows out of the row's left edge, the row's ground
+   warms a shade, and the date stamp swells a hair and takes the
+   row's tone. Everything eases, so the row settles under the
+   pointer rather than snapping to it. */
+.event-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--row-tone, var(--primary));
+  opacity: 0;
+  transform: translateY(-50%);
+  transition:
+    height 260ms cubic-bezier(0.22, 0.9, 0.3, 1),
+    opacity 200ms ease;
+}
+@media (hover: hover) {
+  .event-row:hover {
+    background: rgba(255, 255, 255, 0.022);
+  }
+  .event-row:hover::before {
+    height: 56%;
+    opacity: 0.85;
+  }
+}
+/* Touch — there is no hover, so the bar is simply not drawn. The
+   verbs stay visible on their own (see the touch rule below). */
+@media (hover: none) {
+  .event-row::before { display: none; }
+}
+
+/* The DATE STAMP — a corner stamp, the way a passport or a docket
+   is marked. It is the one thing that says when. */
+.event-datestamp {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  padding: 5px 0;
+  border-radius: 4px;
+  border: 1.5px solid var(--border);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  transition:
+    transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1),
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+/* The stamp swells a hair and takes the row's colour under the
+   pointer — the stamp is the one thing on the row that says
+   WHEN, so it is the one that answers. */
+@media (hover: hover) {
+  .event-row:hover .event-datestamp {
+    transform: scale(1.05);
+    border-color: color-mix(in srgb, var(--row-tone, var(--primary)) 40%, var(--border));
+    box-shadow: 0 4px 12px -6px rgba(0, 0, 0, 0.7);
+  }
+}
+.event-datestamp__d { font-size: var(--r-15); font-weight: 700; color: var(--ink); }
+.event-datestamp__m {
+  font-size: var(--r-10);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+.event-datestamp--past { border-color: color-mix(in srgb, var(--danger) 55%, transparent); }
+.event-datestamp--past .event-datestamp__d { color: var(--danger-title); }
+.event-datestamp--soon { border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
+.event-datestamp--soon .event-datestamp__d { color: var(--warn); }
+.event-datestamp--done { border-color: color-mix(in srgb, var(--success) 45%, transparent); }
+.event-datestamp--done .event-datestamp__d { color: var(--success-title); }
+/* A row with NO date still gets a stamp — a dashed, empty one, so
+   the column never breaks its rhythm. It has to be READABLE
+   though: the dash was `--muted-2` on a dashed `--border` box and
+   it vanished into the paper. The dash is now `--muted` and the
+   dashes are brighter, so the row reads "no date" at a glance
+   instead of "something is broken here". */
+.event-datestamp--none {
+  border-style: dashed;
+  border-color: var(--muted-2);
+}
+.event-datestamp--none .event-datestamp__d {
+  color: var(--muted);
+  font-size: var(--r-14);
+}
+
+.event-row__name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--r-15);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+/* The emoji sits in a FIXED gutter. Emoji glyphs are proportional —
+   a hat takes a different width from a cake — so a name whose
+   emoji changed would push the text along with it, and the line
+   item below (which lines up with the name's TEXT) would no
+   longer line up. A fixed 20px keeps every name's text on the
+   same edge. */
+.event-row__emoji {
+  flex: none;
+  width: 20px;
+  font-size: var(--r-15);
+  line-height: 1;
+  text-align: center;
+}
+.event-row__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.event-row__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+
+/* The NEXT UP flag — the nearest cost still ahead of today. */
+.event-nextflag {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-size: var(--r-10);
+  font-weight: 700;
+  letter-spacing: var(--tracking-narrow);
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+}
+
+/* The urgency, under the name. */
+.event-row__stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 4px;
+  font-size: var(--r-10);
+  font-weight: 700;
+  color: var(--muted-2);
+  letter-spacing: var(--tracking-narrow);
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.event-row__stamp--soon { color: var(--warn); }
+.event-row__stamp--past { color: var(--danger); }
+.event-row__stamp--done { color: var(--success); }
+
+/* The figure — on ONE right edge. The verbs float over it. */
+.event-row__figbox { text-align: right; padding-right: 60px; }
+.event-row__fig {
+  display: block;
+  font-size: var(--r-15);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.event-row__fig--paid {
+  font-size: var(--r-11);
+  font-weight: 700;
+  color: var(--success);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.event-row__fig--aside {
+  color: var(--muted-2);
+  font-weight: 500;
+  text-decoration: line-through;
+  text-decoration-color: var(--muted-2);
+  text-decoration-thickness: 1.5px;
+}
+.event-row__of {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--r-10);
+  font-weight: 500;
+  color: var(--muted-2);
+  letter-spacing: 0.03em;
+}
+
+/* The row's two verbs — the eye and the ✕. They sit ABSOLUTE over
+   the HEADLINE's right edge, so neither can push the figures
+   sideways. They anchor to the headline rather than to the whole
+   row, so opening the line items underneath does not drag them
+   down into the items. */
+.event-verb {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--muted-2);
+  opacity: 0;
+  transition: opacity 150ms ease, color 150ms ease, border-color 150ms ease, background 150ms ease;
+  cursor: pointer;
+  padding: 0;
+}
+.event-verb--eye { right: 30px; }
+.event-verb--x { right: 2px; }
+@media (hover: hover) {
+  .event-row:hover .event-verb { opacity: 1; }
+  .event-verb--eye:hover {
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  }
+  .event-verb--x:hover {
+    color: var(--danger);
+    border-color: color-mix(in srgb, var(--danger) 45%, transparent);
+  }
+}
+.event-verb svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.event-verb--eye svg { width: 14px; height: 14px; stroke-width: 1.6; }
+.event-verb--x svg { width: 11px; height: 11px; stroke-width: 1.7; }
+.event-verb:focus-visible {
+  opacity: 1;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+/* Touch — the verbs are always visible where there is no pointer
+   to reveal them. The app is Bangladesh-first and mobile is the
+   primary target. */
+@media (hover: none) {
+  .event-verb { opacity: 1; }
+}
+
+/* The set-aside row — kept on the ticket, but not counted. */
+.event-row--aside { opacity: 0.62; }
+@media (hover: hover) {
+  .event-row--aside:hover { opacity: 0.95; }
+}
+.event-row--aside .event-row__name { color: var(--muted); }
+.event-row--aside .event-row__of { text-decoration: none; }
+.event-row--aside .event-datestamp { opacity: 0.5; }
+.event-row--aside .event-verb--eye {
+  opacity: 1;
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 40%, transparent);
+}
+
+/* ---- The line items — the pours into this cost ----
+
+   They sit BELOW the headline, indented under the name, so they read
+   as a detail of the cost above them rather than as rows of their
+   own.
+
+   The right pad is the alignment rule: the item's amount must land
+   on the SAME right edge as the row's own figure — the row's
+   figures stop 60px short of the row's edge to leave room for the
+   floating verbs, so the items stop 60px short too. Without the
+   pad the item's amount ran to the row's edge and the sheet had
+   two right edges. */
+.event-items {
+  margin: 9px 0 3px;
+  border-left: 1px solid var(--border);
+  /* The items are a DETAIL of the cost above them, so their label
+     lines up with the cost's NAME — not with the date stamp, and
+     not with the emoji.
+
+     The arithmetic, left to right:
+       14px caret + 10px gap + 58px stamp + 10px gap = 92px to the
+       name column, then a 20px emoji gutter + a 7px gap = 27px to
+       the name's TEXT.
+     The item's own tick takes 16px + a 10px gap = 26px, and the
+     block's border and padding take 1px + 13px = 14px.
+     So the block starts 92 + 27 − 26 − 14 = 79px in.
+
+     The RIGHT side gets NO padding. The block runs to the ticket
+     body's own right edge, and each item reserves the verb strip
+     itself — exactly as the parent row does. Padding the block AND
+     padding the item would count the strip twice and pull the
+     sub-item's amount 60px left of the parent row's figure. */
+  margin-left: 79px;
+  padding-left: 13px;
+}
+.event-items[hidden] { display: none; }
+/* A sub-item row.
+
+   The grid is THREE columns — the tick, the name (which now holds
+   an editable field), and the amount. The two verbs (save, delete)
+   are NOT columns: they float OVER the amount's right edge, the
+   same way the parent row's verbs float over its figure. If they
+   were columns they would take width from the amount column and
+   push the money sideways — the sheet would grow a second right
+   edge, and the amount would stop lining up with the row above it.
+
+   The amount therefore carries the verb footprint as a right pad
+   (see `.event-item__amtbox` below), exactly as the parent row's
+   `.event-row__figbox` does. */
+.event-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 0 10px;
+  align-items: center;
+  padding: 4px 0;
+}
+.event-item__label {
+  font-size: var(--r-13);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The amount — an EDITABLE field.
+
+   It used to be a dead figure. The line items are where the user
+   reads a cost's breakdown, so the number there has to be the one
+   they can change; making them open the category editor instead
+   meant reading a summary of something they could not touch where
+   they were reading it.
+
+   The field is right-aligned inside its own box, and the box ends
+   on the row's figure edge — so editing a line never moves the
+   number off the sheet's one right edge. */
+.event-item__amtbox {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  /* The verb strip is 60px — the SAME strip the parent row's eye and
+     ✕ occupy, so the sub-item's amount ends on the same edge as the
+     parent row's figure (both at the sheet's one right edge) and the
+     verbs live in the strip beyond it.
+
+     Only ONE verb is on a sub-item at a time (the save while it is
+     being edited, the delete while the pointer is on it), so the
+     strip holds one 22px button with air on either side of it. */
+  padding-right: 60px;
+}
+/* The taka sign, outside the field. It is decorative — the field's
+   own label carries the meaning — and it sits OUTSIDE the input so
+   it cannot be selected, typed over, or cleared by a backspace. */
+.event-item__cur {
+  flex: none;
+  font-size: var(--r-13);
+  font-weight: 600;
+  color: var(--muted-2);
+  pointer-events: none;
+}
+.event-item__amt {
+  width: 70px;
+  padding: 2px 0 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  font-size: var(--r-13);
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+.event-item__amt:hover {
+  border-color: var(--border);
+  background: rgba(255, 255, 255, 0.03);
+}
+.event-item__amt:focus {
+  outline: none;
+  border-color: var(--primary);
+  background: var(--bg);
+  color: var(--ink);
+}
+.event-item__amt::placeholder { color: var(--muted-2); }
+.event-item--paid .event-item__label {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--muted-2);
+}
+.event-item--paid .event-item__amt { color: var(--muted-2); font-weight: 500; }
+
+/* ── The inline sub-item composer ──────────────────────────────────── */
+
+/* The blank line at the foot of the items list that creates the next
+   sub-item.
+
+   It is a ROW, not a control panel — same grid as a line item, same
+   indent, same amount box. That is the whole point: the place the
+   user reads their breakdown and the place they write the next line
+   are the same place. It used to live only in the category modal,
+   so adding a second line to a cost meant opening the cost, typing
+   into a different panel, and closing it again. */
+.event-item--add {
+  padding-top: 6px;
+}
+
+/* The composer's name field. The dashed underline says "write here"
+   — the same language the modal's composer uses, so the two places
+   that create a line item look like the same act. */
+.event-item__input {
+  min-width: 0;
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px dashed var(--border);
+  border-radius: 0;
+  background: transparent;
+  font-size: var(--r-13);
+  color: var(--ink);
+  transition: border-color 150ms ease, color 150ms ease;
+}
+.event-item__input::placeholder { color: var(--muted-2); }
+.event-item__input:hover { border-bottom-color: var(--muted-2); }
+.event-item__input:focus {
+  outline: none;
+  border-bottom-color: var(--primary);
+}
+
+/* The composer's first cell. The items' first cell holds a tick;
+   the composer does not exist yet, so its cell is empty. It is a
+   SPAN and not a gap so the composer stays on the same grid as the
+   items above it. */
+.event-item__spacer {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+/* The verb on a sub-item — the SAVE (while it is being edited) or
+   the DELETE (while the pointer is on it). Never both.
+
+   It sits at the sub-item's right edge, floating over the amount
+   column exactly as the parent row's verbs float over its figure.
+   Same rule, same reason: a floating verb cannot push the money
+   sideways.
+
+   The GLYPHS are the Month Planner's own — a tick for save, a cross
+   for delete (`MonthPlanScreen.tsx:361` and `:604`), at the same
+   weights and the same proportions. One vocabulary for "keep this"
+   and "throw this away", learned once on the plan sheet. */
+.event-item__verb {
+  position: absolute;
+  top: 50%;
+  /* The verb sits INSIDE the 60px strip, not at the row's edge.
+     The strip runs from the sheet's right edge (1001) back to the
+     figure edge (941), and the number ends at 941. So the verb is
+     placed 16px in from the row's edge — 941 → 963 is the gap
+     between the number and the button, 963 → 985 is the button,
+     and 985 → 1001 is the last 16px. Symmetric, and the number
+     keeps its air. */
+  right: 16px;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted-2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 150ms ease, color 150ms ease, background 150ms ease;
+}
+/* The stroke width and the caps come from the paths themselves — the
+   same ones the Month Planner draws — so nothing here may restate
+   them, or the two would drift apart. */
+.event-item__verb svg {
+  fill: none;
+  stroke: currentColor;
+}
+.event-item__verb--save svg { width: 11px; height: 11px; }
+.event-item__verb--del svg { width: 12px; height: 12px; }
+.event-item__verb:focus-visible {
+  outline: none;
+  opacity: 1;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.event-item__verb--save:hover { color: var(--primary); background: var(--surface-2); }
+.event-item__verb--del:hover { color: var(--danger); background: var(--surface-2); }
+
+/* `--on` means the verb is on show RIGHT NOW: the composer always
+   shows its pair, and a sub-item being edited shows its save. */
+.event-item__verb--on { opacity: 1; }
+/* `--ready` means the verb can be pressed. A disabled one stays
+   visible but faint, so the user can see the control exists. */
+.event-item__verb--ready { color: var(--muted); }
+.event-item__verb--ready:hover { color: var(--primary); background: var(--surface-2); }
+
+@media (hover: hover) {
+  /* The DELETE appears when the pointer reaches the line. */
+  .event-item:hover .event-item__verb--del { opacity: 1; }
+}
+@media (hover: none) {
+  /* On touch there is no hover, so the delete would never appear.
+     It must be permanently visible — but only for a line that is
+     NOT being edited, since the save takes that slot. */
+  .event-item:not(.event-item--editing) .event-item__verb--del { opacity: 1; }
+}
+
+/* The tick — a small square that fills when the payment is paid. */
+.event-tick {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1px solid var(--muted-2);
+  cursor: pointer;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+  transition: background 150ms ease, border-color 150ms ease;
+}
+.event-tick:hover { border-color: var(--primary); }
+.event-tick svg {
+  width: 9px;
+  height: 9px;
+  fill: none;
+  stroke: var(--primary-on);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.event-tick--on { background: var(--primary); border-color: var(--primary); }
+.event-tick--on svg { opacity: 1; }
+.event-tick:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+/* The caret that opens the line items.
+
+   It has its OWN column, clear of the date stamp. It used to float
+   over the stamp's gutter at left:32px — but the stamp is 58px
+   wide, so the caret sat inside the stamp's box and crossed its
+   border. A column of its own costs 14px and buys a clean edge. */
+.event-caret {
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-2);
+  opacity: 0;
+  transition: opacity 150ms ease, transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1), color 150ms ease;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .event-row:hover .event-caret { opacity: 1; }
+}
+.event-caret:hover { color: var(--ink); }
+.event-caret:focus-visible {
+  opacity: 1;
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.event-caret svg {
+  width: 11px;
+  height: 11px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.event-row--open .event-caret {
+  opacity: 1;
+  color: var(--ink);
+  transform: rotate(90deg);
+}
+
+/* ---- The ADD A COST row ----
+   A single quiet line, the way a ledger's next empty line is a
+   line and not a box. */
+.event-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 2px;
+  color: var(--muted);
+  cursor: pointer;
+  text-align: left;
+  border-top: 1px dashed var(--border-2);
+  transition: color 150ms ease;
+}
+.event-add:hover { color: var(--primary); }
+.event-add:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.event-add__plus {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px dashed currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.event-add__plus svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+}
+.event-add__t { font-size: var(--r-13); font-weight: 600; }
+
+/* ---- The ticket's own callouts ----
+   The stub's closing sentence, in the shared hint shell, for the
+   screens that put it on the sheet rather than the stub. */
+.event-hint {
+  margin-top: 16px;
+  padding: 11px 13px;
+  border-radius: 5px;
+  font-size: var(--r-12);
+  color: var(--muted);
+  line-height: 1.5;
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border));
+}
+.event-hint b { color: var(--ink); font-weight: 700; }
+.event-hint--warn {
+  background: color-mix(in srgb, var(--warn) 8%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--warn) 26%, var(--border));
+}
+.event-hint--warn b { color: var(--warn); }
+.event-hint--past {
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--danger) 26%, var(--border));
+}
+.event-hint--past b { color: var(--danger-title); }
+
+/* ============================================================
+   THE EVENT CARD (.event-card)
+
+   The LIST screen's ticket — the same paper, folded. Each event
+   is a stub you can tear off: the name and the date at the top,
+   the countdown punched at the foot, and the money in the middle.
+   ============================================================ */
+
+.event-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface-3);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 46%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card), var(--card-inset);
+  font-family: var(--font-receipt);
+  transition:
+    transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1),
+    box-shadow 240ms ease,
+    border-color 240ms ease;
+}
+@media (hover: hover) {
+  .event-card:has(.event-card__link:hover),
+  .event-card:has(.event-card__link:focus-visible) {
+    transform: translateY(-3px);
+    border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+    box-shadow:
+      0 10px 26px -10px rgba(0, 0, 0, 0.6),
+      0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+  }
+}
+
+.event-card__link {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px 18px 18px;
+}
+.event-card__link:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.event-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.event-card__ident { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.event-card__emoji {
+  font-size: var(--r-18);
+  line-height: 1;
+  flex: none;
+}
+.event-card__name {
+  font-size: var(--r-15);
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.event-card__when {
+  margin-top: 6px;
+  font-size: var(--r-11);
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+.event-card__when b { color: var(--ink); font-weight: 700; }
+
+/* The perforated edge down the card's left — the ticket's stub
+   seam, so a card reads as a torn stub rather than a plain box. */
+.event-card__perf {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 4px 6px, var(--bg) 3.2px, transparent 3.4px),
+    radial-gradient(circle at 4px 6px, transparent 2.4px, rgba(0, 0, 0, 0.5) 3.2px, transparent 4px);
+  background-size: 8px 13px, 8px 13px;
+}
+
+/* The card's figures — the fare. */
+/* The money — the fare, printed the way a ticket prints it.
+
+   Both figures stack (label above, number below) and both numbers
+   land on the card's ONE right edge. Side by side they would be two
+   columns with two right edges, which is exactly what the ledger
+   rule forbids. */
+.event-card__figures {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--divider);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.event-card__fig { min-width: 0; }
+.event-card__figk {
+  display: block;
+  font-size: var(--r-10);
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.event-card__fign {
+  display: block;
+  margin-top: 3px;
+  font-size: var(--r-18);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+  white-space: nowrap;
+  text-align: right;
+}
+.event-card__fign--accent { color: var(--accent); }
+
+/* The countdown, punched into the card's foot. */
+.event-card__punch {
+  margin-top: auto;
+  padding-top: 14px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.event-card__holes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-width: 62%;
+}
+.event-card__hole {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+}
+.event-card__hole--last {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.event-card__count {
+  text-align: right;
+  line-height: 1;
+  flex: none;
+}
+.event-card__countn {
+  display: block;
+  font-size: var(--r-22);
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+}
+.event-card__countn--soon { color: var(--warn); }
+.event-card__countn--past { color: var(--danger); }
+.event-card__countk {
+  display: block;
+  margin-top: 4px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--muted);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+/* The status line — overdue / due soon / how many costs. */
+.event-card__status {
+  margin-top: 12px;
+  font-size: var(--r-11);
+  color: var(--muted);
+  letter-spacing: 0.03em;
+}
+.event-card__status--overdue { color: var(--danger); }
+.event-card__status--soon { color: var(--warn); }
+
+/* ============================================================
+   THE CREATE-EVENT FORM (.event-form)
+
+   The new-event sheet is the HEAD of a ticket — the part you
+   fill in before the journey starts. Same paper, same type
+   scale, same rules; the fields are printed as a form.
+   ============================================================ */
+
+.event-form {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--surface-3);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 46%);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card), var(--card-inset);
+  font-family: var(--font-receipt);
+  padding: 20px 22px 22px;
+}
+.event-form__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.event-form__serial {
+  font-size: var(--r-10);
+  color: var(--muted);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+.event-form__rule {
+  flex: 1;
+  height: 1px;
+  background: var(--divider);
+}
+
+/* ============================================================
+   THE MOBILE TICKET
+
+   Below 640px the ticket's stub drops under the body and the
+   figures come off the right edge onto their own line, so the
+   numbers are never squeezed against a 375px viewport.
+   ============================================================ */
+
+@media (max-width: 640px) {
+  .event-ticket__body { padding: 18px 16px 20px; }
+  .event-row {
+    padding-bottom: 42px;
+  }
+  /* The headline goes two columns on a phone — the stamp and the
+     name — and the figure drops onto its own line under the name,
+     so the numbers are never squeezed against a 375px viewport.
+     The caret keeps its column at the far left. */
+  .event-row__line {
+    grid-template-columns: 14px 50px minmax(0, 1fr);
+    gap: 0 8px;
+  }
+  .event-datestamp { width: 50px; }
+  .event-row__figbox {
+    grid-column: 3;
+    grid-row: 2;
+    text-align: left;
+    padding-right: 0;
+    margin-top: 8px;
+  }
+  .event-row__of { display: inline; margin-left: 6px; }
+  /* The items are a block, not a grid cell — they sit under the
+     headline, aligned with the name's text (caret 14 + gap 8 +
+     stamp 50 + gap 8 = 80px, + the 27px emoji gutter, less the
+     item's own 26px tick and the block's 11px border+padding). */
+  .event-items {
+    margin-left: 70px;
+    padding-left: 10px;
+  }
+  .event-item__amt { width: 72px; }
+  /* The verbs move to the row's bottom-left, where a thumb can
+     reach them on a phone. */
+  .event-verb--x { right: auto; left: 44px; top: auto; bottom: 6px; transform: none; }
+  .event-verb--eye { right: auto; left: 8px; top: auto; bottom: 6px; transform: none; }
+  /* The sub-item's verb stays inside the strip — the amount box
+     already reserves it, so it never pushes the number. */
+  .event-item__verb { right: 16px; }
+  .event-card__link { padding: 14px 16px 16px 20px; }
+}
+
+
+/* ============================================================
    THE ITEM EDITOR
 
    The modal that opens when a ledger row's name is tapped. It is

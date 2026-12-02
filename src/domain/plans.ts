@@ -608,6 +608,25 @@ export function summariseEventPlan(plan: EventPlan, today: Date = new Date()): E
 }
 
 /**
+ * Set or clear the "aside" flag on an EVENT category — the eye's
+ * state.
+ *
+ * An aside category stays on the ticket (the user still sees it, can
+ * still edit it) but stops counting toward the event's Total and
+ * toward what is still to pay. It is the reversible half of the row's
+ * two verbs: the eye says "keep it, don't count it", the ✕ says
+ * "drop it".
+ */
+export function setEventCategoryAside(
+  state: State,
+  id: string,
+  catId: string,
+  aside: boolean,
+): State {
+  return updateEventCategory(state, id, catId, { aside });
+}
+
+/**
  * Spent for a single category. When the user has added any line items,
  * those are summed — they're the granular truth. With no items, fall
  * back to the manually entered `planned` field as a whole-category
@@ -621,3 +640,156 @@ export function categorySpent(cat: { planned: number; items: { amount: number }[
   }
   return Number(cat.planned) || 0;
 }
+
+/* ─────────────────────────────────────────────────────────────────────
+   THE EVENT LEDGER — the ticket's arithmetic.
+
+   `summariseEventPlan` answers "how much has this event cost, and
+   how much of it is paid?" — the numbers on a receipt. The ticket
+   (the Postcard sheet) needs three more things the receipt doesn't
+   have:
+
+     · ASIDE categories — kept on the ticket, not counted
+     · WHAT IS STILL TO PAY, per category
+     · THE NEXT ONE DUE — the nearest unpaid cost that is still
+       AHEAD of today
+
+   That last one is the reason this function exists. A cost that is
+   already late is OVERDUE, and it says so in red; it is never
+   "next up". "Next up" means next, not late.
+   ──────────────────────────────────────────────────────────────────────*/
+
+export interface EventLedgerRow {
+  /** The category itself. */
+  cat: EventPlan['categories'][number];
+  /** What the category costs in total (Σ line items). */
+  spent: number;
+  /** What the category is budgeted for. */
+  budget: number;
+  /** What has actually been paid (Σ of ticked line items). */
+  paid: number;
+  /**
+   * What is still owed on this category — the BUDGET less what has
+   * been paid, never below zero.
+   *
+   * The budget is the ledger's anchor, not the line-item sum: the
+   * ticket's Total is `Σ category.budget`, so "still to pay" has to
+   * be measured against the same number or the stub would not add
+   * up. A cost whose line items don't yet cover its budget is
+   * under-specified, not paid.
+   */
+  left: number;
+  /** True when every line item is ticked. */
+  settled: boolean;
+  /** True when the category is set aside — kept, but not counted. */
+  aside: boolean;
+  /** Days from today to the due date. Negative is overdue. */
+  dueIn: number | null;
+}
+
+export interface EventLedgerSummary {
+  /** Σ budget across the categories that COUNT. */
+  total: number;
+  /** Σ spent across the categories that COUNT. */
+  spent: number;
+  /** Σ paid across the categories that COUNT. */
+  paid: number;
+  /** What is still to pay, across the categories that COUNT. */
+  left: number;
+  /** The rows, in the order they were written. */
+  rows: EventLedgerRow[];
+  /** How many rows still owe something. */
+  openCount: number;
+  /** How many rows are past their due date. */
+  overdueCount: number;
+  /** How many rows are due within the next seven days. */
+  dueSoonCount: number;
+  /** The NEXT row due — the nearest unpaid one still ahead of today. */
+  next: EventLedgerRow | null;
+  /** Days until the next row due. */
+  nextDueIn: number | null;
+  /** Days until the event itself. Negative is past. */
+  daysToEvent: number;
+}
+
+export function summariseEventLedger(
+  plan: EventPlan,
+  today: Date = new Date(),
+): EventLedgerSummary {
+  const todayISO = today.toISOString().slice(0, 10);
+  const rows: EventLedgerRow[] = plan.categories.map(cat => {
+    const spent = categorySpent(cat);
+    const budget = Number(cat.budget) || 0;
+    let paid = 0;
+    for (const it of cat.items) {
+      if (it.done) paid += Number(it.amount) || 0;
+    }
+    const items = cat.items.length;
+    const settled = items > 0 && cat.items.every(i => i.done);
+    const dueIn = cat.dueDate ? daysBetween(todayISO, cat.dueDate) : null;
+    /* What this cost is ANCHORED at: its budget when the user set
+       one, otherwise the line items — a cost with no budget is
+       still a cost, and the only number for it is what the user
+       has typed into its lines. */
+    const anchor = budget > 0 ? budget : spent;
+    return {
+      cat,
+      spent,
+      budget,
+      paid,
+      left: Math.max(0, anchor - paid),
+      settled,
+      aside: !!cat.aside,
+      dueIn,
+    };
+  });
+
+  /* Only the COUNTED rows carry the money. An aside row is kept on
+     the ticket but is not part of the event's arithmetic — that's
+     exactly what the eye promises when you set it. */
+  const counted = rows.filter(r => !r.aside);
+
+  /* The Total is the sum of each cost's ANCHOR — its budget when it
+     has one, its line items when it doesn't. So the stub's three
+     figures always add up: Total − Paid = Still to pay. */
+  const total = counted.reduce((n, r) => n + (r.budget > 0 ? r.budget : r.spent), 0);
+  const spent = counted.reduce((n, r) => n + r.spent, 0);
+  const paid = counted.reduce((n, r) => n + r.paid, 0);
+
+  /* The NEXT one due — the nearest row that still owes something and
+     is still AHEAD of today. A row that is already late is overdue,
+     not next: it says so in red, and the user knows to deal with it
+     now rather than later.
+
+     "Still owes something" means NOT settled — a cost whose line
+     items are all ticked is done, whatever its budget says. A cost
+     with no line items yet is NOT settled either: the user hasn't
+     priced it, and it is exactly the one they need to deal with
+     next. */
+  let next: EventLedgerRow | null = null;
+  let nextDueIn: number | null = null;
+  for (const r of counted) {
+    if (r.settled) continue;
+    if (r.dueIn === null) continue;
+    if (r.dueIn < 0) continue;
+    if (nextDueIn === null || r.dueIn < nextDueIn) {
+      next = r;
+      nextDueIn = r.dueIn;
+    }
+  }
+
+  return {
+    total,
+    spent,
+    paid,
+    left: Math.max(0, total - paid),
+    rows,
+    openCount: counted.filter(r => !r.settled).length,
+    overdueCount: counted.filter(r => r.dueIn !== null && r.dueIn < 0 && !r.settled).length,
+    dueSoonCount: counted.filter(r => r.dueIn !== null && r.dueIn >= 0 && r.dueIn <= 7 && !r.settled).length,
+    next,
+    nextDueIn,
+    daysToEvent: daysBetween(todayISO, plan.eventDate),
+  };
+}
+
