@@ -59,7 +59,17 @@ async function boot() {
   // is enabled in Settings, performs the first pull+reconcile before
   // React mounts — the store is mutated in-place if cloud wins, so
   // no second render is needed.
-  await syncEngine.init();
+  //
+  // Cloud sync is best-effort: a Supabase outage or a malformed
+  // session must NOT stop the app from rendering. We swallow the
+  // failure and carry on with the local state — the user can still
+  // use Finora offline, and the engine's own status bus reports the
+  // sync problem in Settings.
+  try {
+    await syncEngine.init();
+  } catch (err) {
+    console.error('[finora/boot] sync init failed; continuing without cloud sync.', err);
+  }
 
   // Decide whether to render the lock screen. If localStorage is
   // unavailable (private mode / storage full), skip the PIN
@@ -92,4 +102,54 @@ function Root() {
   return <App />;
 }
 
-void boot();
+/**
+ * Boot failure fallback.
+ *
+ * Without this, ANY rejection inside `boot()` leaves the page as a
+ * blank dark rectangle: the background paints, React never mounts,
+ * and the only trace is a rejected promise the browser logs but
+ * nobody reads. We render a visible notice instead, so a broken boot
+ * is self-diagnosing rather than a mystery blank screen.
+ *
+ * The message is deliberately generic — the underlying error can be
+ * anything from a blocked IndexedDB to a corrupt state blob, and the
+ * raw text is only useful in the console, which we also log.
+ */
+function renderBootFailure(err: unknown) {
+  console.error('[finora/boot] failed to start.', err);
+  const root = document.getElementById('root');
+  if (!root) return;
+  const detail = err instanceof Error ? err.message : String(err);
+  root.innerHTML = '';
+  const wrap = document.createElement('div');
+  wrap.style.cssText =
+    'min-height:100vh;display:flex;align-items:center;justify-content:center;'
+    + 'padding:24px;background:var(--bg, #0d1512);color:var(--ink, #e8f0ec);'
+    + "font-family:var(--font-app, ui-monospace, monospace);";
+  const box = document.createElement('div');
+  box.style.cssText = 'max-width:520px;text-align:center;line-height:1.6;';
+  const h = document.createElement('h1');
+  h.textContent = 'Finora could not start';
+  h.style.cssText = 'font-size:18px;margin:0 0 12px;';
+  const p = document.createElement('p');
+  p.textContent =
+    'Something went wrong while loading your data. Reloading the page usually fixes it. '
+    + 'If it keeps happening, clearing this site\'s data in your browser will reset Finora.';
+  p.style.cssText = 'font-size:13px;opacity:.75;margin:0 0 16px;';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = 'Reload';
+  btn.style.cssText =
+    'font:inherit;font-size:13px;padding:8px 18px;border-radius:8px;cursor:pointer;'
+    + 'border:1px solid var(--border, #2c3a35);background:var(--surface, #16211d);color:inherit;';
+  btn.addEventListener('click', () => window.location.reload());
+  const detailEl = document.createElement('pre');
+  detailEl.textContent = detail;
+  detailEl.style.cssText =
+    'margin:16px 0 0;font-size:11px;opacity:.45;white-space:pre-wrap;word-break:break-word;';
+  box.append(h, p, btn, detailEl);
+  wrap.appendChild(box);
+  root.appendChild(wrap);
+}
+
+void boot().catch(renderBootFailure);
