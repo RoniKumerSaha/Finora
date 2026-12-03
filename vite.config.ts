@@ -5,8 +5,8 @@ import path from 'node:path';
 
 // AD-15: Vite config. React + Tailwind v4 via the official Tailwind Vite
 // plugin. @/* alias mirrors the tsconfig paths so imports read the same in
-// both places. dev server binds to localhost-only so `npm run dev` doesn't
-// expose the app to the LAN.
+// both places. The dev server binds to all interfaces so that both
+// 127.0.0.1 and ::1 reach it — see the note on `server.host` below.
 //
 // The `define` block exposes `BASE_URL` and `BASE_ANON_KEY` (read from
 // `.env.local`) to client code under `import.meta.env.*`. These names
@@ -39,7 +39,11 @@ export default defineConfig(({ mode }) => {
       'import.meta.env.BASE_ANON_KEY': JSON.stringify(baseAnonKey),
     },
     server: {
-      host: 'localhost',
+      // Bind on every interface rather than the literal 'localhost'.
+      // Node resolves 'localhost' to IPv6-only on some Windows hosts, which
+      // leaves 127.0.0.1 unreachable — a browser pointed at the IPv4
+      // address then sees "not running" even though the process is up.
+      host: true,
       port: 5173,
     },
     build: {
