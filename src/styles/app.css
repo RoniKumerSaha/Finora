@@ -3921,6 +3921,30 @@ main > * {
   .typeopt .ts { font-size: var(--text-10); }
 }
 
+/* The EVENT strip carries five kinds, not three. Its occasion words
+   are longer ("RELIGIOUS") than the investment ones ("DPS"), so it
+   gets its own column count and its own ladder down to one. */
+.typepick--event {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+@media (max-width: 720px) {
+  .typepick--event { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
+  .typepick--event { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 320px) {
+  .typepick--event { grid-template-columns: minmax(0, 1fr); }
+}
+/* Five across in a narrow box — the event editor's panel is 480px —
+   the occasion word will not fit on one line at the usual size, so it
+   shrinks and the gloss steps out of the way. */
+@media (max-width: 560px) {
+  .typepick--event .typeopt { padding: 9px 4px; }
+  .typepick--event .typeopt .tt { font-size: var(--text-10); }
+  .typepick--event .typeopt .ts { display: none; }
+}
+
 /* ============================================================
    THE DETAIL PAGES (.debt-page / .loan-page)
    ============================================================
@@ -6549,32 +6573,29 @@ main > * {
      tells you the fare belongs to THIS event. */
   padding: 22px 22px 24px;
   /* The stub is the SAME PAPER as the body — one ticket, one sheet.
+
      It used to carry a warm olive --accent wash, and later a wash of
-     the occasion's own tone, which put a second hue on a document
-     that already had a green body, and the two halves read as two
-     different papers laid side by side.
+     the occasion's own tone at 34%, which put a second hue on a
+     document that already had a green body AND made the money half
+     the BRIGHT half of the ticket: the wash resolved to an alpha of
+     0.79 — barely a veil — so on a violet event the stub came out at
+     luminance 0.043 against a body at 0.013. Pale lavender, three
+     times brighter than the paper it was supposed to be a part of.
 
-     So the wash is gone. What separates the halves is the TEAR: the
-     dashed rule, the perforation's teeth, and one step UP the
-     surface ramp so the money half sits a little LIGHTER than the
-     itinerary half — the same gesture as a fold on a ticket, not a
-     change of stock.
-
-     The body is the darker half (see `.event-ticket__body`), so the
-     two read as one sheet with the stub pulled forward.
-
-     The stub carries a DARK wash of the occasion's own tone — the
-     money half of a ticket is the half that says what the ticket is
-     FOR. It is the SAME tone as the stamp, taken the other way: the
-     stamp is the tone as bright ink, the fare is the tone as a deep
-     field of paper. The wash is laid OVER the paper and knocked down
-     with black, so the hue stays readable as the event's colour
-     while the paper only ever gets DEEPER. */
+     So the wash is knocked right down: 22% of the tone over a 0.94
+     black. The colour is still there — it is the same tone the
+     stamp is inked in, taken the other way, the way a ticket's
+     fare block is a deep field of the ticket's own colour — but at
+     this strength it reads as a DEEP field rather than a pale one.
+     Every tone now lands below the body's own luminance range, so
+     the money half is the dark half of the sheet, and the stub's
+     labels clear 4.5:1 by a wider margin than they did against the
+     old wash. */
   background-color: var(--surface-2);
   background-image: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--tone, var(--primary)) 34%, rgba(0, 0, 0, 0.68)),
-    color-mix(in srgb, var(--tone, var(--primary)) 34%, rgba(0, 0, 0, 0.68))
+    color-mix(in srgb, var(--tone, var(--primary)) 22%, rgba(0, 0, 0, 0.94)),
+    color-mix(in srgb, var(--tone, var(--primary)) 22%, rgba(0, 0, 0, 0.94))
   );
   border-left: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent);
   display: flex;
@@ -6723,10 +6744,11 @@ main > * {
   display: block;
   font-size: var(--r-10);
   font-weight: 700;
-  /* The label sits on the stub's TONE WASH, which is nearly black —
-     so `--muted` measured 3.5:1 there. It steps up to a lighter
-     monochrome grey, the same on every occasion: the wash already
-     says what kind of event this is. */
+  /* The label sits on the stub's DEEP TONE WASH — `--muted` measured
+     3.5:1 there. It steps up to a lighter monochrome grey, the same
+     on every occasion: the wash already says what kind of event this
+     is. Against the current (darker) wash this clears 6.9:1 at the
+     worst tone. */
   color: color-mix(in srgb, var(--ink) 68%, transparent);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;

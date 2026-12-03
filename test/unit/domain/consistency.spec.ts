@@ -296,9 +296,15 @@ describe('cross-screen consistency — Home vs Debts vs Investments', () => {
     const debts = active
       .filter(d => d.direction === 'i_owe')
       .reduce((s, d) => s + debtOutstanding(d, txs), 0);
+    // The strip is valued at NOW, the same day the hero is. A DPS
+    // compounds month by month, so its value depends on the day it is
+    // read on — the strip and the hero have to be read on the SAME
+    // day or they are two different numbers (which is how this test
+    // used to fail: it valued the strip at the real today and the
+    // hero at NOW, a month apart).
     const investments = state.investments
       .filter(isInvestmentHeld)
-      .reduce((s, inv) => s + investmentValue(inv, txs).currentValue, 0);
+      .reduce((s, inv) => s + investmentValue(inv, txs, NOW).currentValue, 0);
 
     const stripTotal = cash + receivables + investments - debts;
     const nw = computeNetWorth(state, NOW);

@@ -24,9 +24,12 @@ import { useStore } from '../domain/store';
 import * as plans from '../domain/plans';
 import { fmtBDT, fmtDateShort } from '../lib/format';
 import { daysBetween, today } from '../domain/math';
-import { eventToneStyle, eventKindLabel } from '../lib/eventTone';
+import { eventToneStyle, eventKindLabel, eventTone, DEFAULT_EVENT_TONE, kitForTone } from '../lib/eventTone';
+import { EVENT_KIT_LABELS, PRESET_EVENT_CATEGORIES } from '../lib/categoryEmoji';
+import type { EventTone } from '../domain/types';
 import { Button } from '../components/Button';
 import { Field, Input, DateInput } from '../components/Field';
+import { EventTypePicker } from '../components/EventTypePicker';
 import { useConfirm } from '../components/ConfirmDialog';
 
 export function EventPlanScreen() {
@@ -38,13 +41,35 @@ export function EventPlanScreen() {
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
+  // The kind of occasion, and whether the user has touched the
+  // picker. While they have not, the NAME keeps the strip in step —
+  // typing "Durga Puja" pre-selects RELIGIOUS. The moment they pick
+  // something themselves, the guess stops overriding them.
+  const [type, setType] = useState<EventTone>(DEFAULT_EVENT_TONE);
+  const [typeTouched, setTypeTouched] = useState(false);
   const navigate = useNavigate();
   const { confirm, dialog } = useConfirm();
+
+  // How many categories the chosen kind opens the event with — the
+  // count the create form shows under the strip.
+  const starterCount = PRESET_EVENT_CATEGORIES.filter(p => p.kit === kitForTone(type)).length;
 
   function startCreate() {
     setCreating(true);
     setName('');
     setDate('');
+    setType(DEFAULT_EVENT_TONE);
+    setTypeTouched(false);
+  }
+
+  function onNameChange(next: string) {
+    setName(next);
+    if (!typeTouched) setType(eventTone(undefined, undefined, next));
+  }
+
+  function onTypeChange(next: EventTone) {
+    setTypeTouched(true);
+    setType(next);
   }
 
   function onCreate(e: React.FormEvent) {
@@ -63,6 +88,11 @@ export function EventPlanScreen() {
       // is read from the NAME, and the plan keeps the empty emoji
       // so nothing invents one for it.
       emoji: '',
+      // The kind of occasion, as the user left it. It is stored so
+      // it can be corrected later, and so the create form's guess
+      // (which the user may simply accept) becomes the event's own
+      // answer rather than a guess made again on every read.
+      type,
       eventDate: date,
       // No unallocated budget — the event's money is its
       // categories' money, and a total with nothing under it was
@@ -133,8 +163,33 @@ export function EventPlanScreen() {
                 card reads the NAME and works out the occasion for
                 itself, so the picker only ever got in the way. */}
             <Field label="Event name">
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Cox's Bazar trip, Wedding, Eid…" autoFocus />
+              <Input value={name} onChange={e => onNameChange(e.target.value)} placeholder="Cox's Bazar trip, Wedding, Eid…" autoFocus />
             </Field>
+            {/* The KIND of occasion.
+
+                The name already says it — "Durga Puja" is RELIGIOUS,
+                "Cox's Bazar trip" is TRIP — so the strip opens on
+                the name's answer and the user can leave it alone.
+                But a name is a name, not a category: "Toma's wedding
+                send-off party" says party before it says wedding,
+                and "Trip to Rahim's cousin's wedding" says trip
+                before it says wedding. So the strip is there to
+                CORRECT the guess, and the user's own pick is stored
+                and wins from then on. */}
+            <EventTypePicker value={type} onChange={onTypeChange} />
+            {/* What the kind brings with it.
+
+                Picking WEDDING does not only stamp the card — it
+                opens the event with the wedding list already in it:
+                Venue, Catering, Photography, Decor, each dated back
+                from the day and each with a first line to type a
+                figure into. The user should be able to see that
+                before they commit to it. */}
+            {type !== 'jade' && (
+              <p className="text-muted t-12 -mt-2">
+                Starts with {starterCount} {EVENT_KIT_LABELS[kitForTone(type)].toLowerCase()} {starterCount === 1 ? 'category' : 'categories'} — dates and amounts to fill in.
+              </p>
+            )}
             {/* The date, and nothing else.
 
                 The "Unallocated" field used to sit beside it, but the
@@ -216,10 +271,9 @@ function EventPlanCard({
   const ledger = plans.summariseEventLedger(ev);
   const days = daysBetween(todayISO, ev.eventDate);
 
-  // The stamp's word — what KIND of occasion this is. Null for a
-  // plain event: a stamp is a category, and a generic occasion has
-  // no category to state.
-  const kindLabel = eventKindLabel(ev.emoji, ev.name);
+  // The stamp's word — what KIND of occasion this is. The event's
+  // own stored type, when it has one; otherwise the name's guess.
+  const kindLabel = eventKindLabel(ev.type, ev.emoji, ev.name);
 
   const countClass = [
     'event-card__countn',
@@ -238,7 +292,7 @@ function EventPlanCard({
   ].join(' ');
 
   return (
-    <div className="event-card" style={eventToneStyle(ev.emoji, ev.name)}>
+    <div className="event-card" style={eventToneStyle(ev.type, ev.emoji, ev.name)}>
       {/* The perforated edge down the card's left. */}
       <span aria-hidden className="event-card__perf" />
 
@@ -278,9 +332,11 @@ function EventPlanCard({
                 the only thing on the card you can act on — is the
                 one you reach for first.
 
-                A plain occasion gets NO stamp. There is nothing for
-                it to say, and a box with no word in it is worse than
-                no box. */}
+                There is always a word. A plain occasion is the
+                GENERAL one — "GENERAL" is true of every event that
+                is not one of the four specific kinds, and unlike a
+                stamp built from the event's own name ("ASD", "TAX
+                RETURN") it is never nonsense. */}
             <div className="event-card__corner">
               <button
                 type="button"

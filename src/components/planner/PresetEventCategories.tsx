@@ -39,6 +39,7 @@ import {
   type EventKit,
   type PresetEventCategory,
 } from '../../lib/categoryEmoji';
+import { eventTone, kitForTone } from '../../lib/eventTone';
 
 /** Shifts an ISO date by N days (negative = earlier). Returns the
  *  empty string if the source doesn't parse, so an in-the-past event
@@ -53,22 +54,19 @@ function shiftDateISO(iso: string | undefined, days: number): string | undefined
 }
 
 /**
- * Heuristic kit suggestion from the event name. Used only to seed the
- * initial active tab; the user can change it. Looks for the kit's
- * label (English) as a whole-word substring. Misses → Generic (which
- * is always available anyway).
+ * The kit the plan opens on.
+ *
+ * The event's own TYPE decides it — the type the user picked, or the
+ * name's guess when the event has none. That is the same answer the
+ * card's stamp gives, so the presets that fill the plan and the mark
+ * on the plan always agree: a TRIP event opens the Trip kit.
+ *
+ * (The app used to name the same five kinds twice — once as a tone
+ * and once as a kit — with a second, private name heuristic behind
+ * the second one. They are now one thing.)
  */
-function suggestKit(eventName: string | undefined): EventKit {
-  const name = (eventName ?? '').toLowerCase();
-  if (/\bwedding|byah\b|বিয়ে|shadi\b/i.test(name)) return 'wedding';
-  if (/\btrip|tour|travel|vacation|holiday\b/i.test(name)) return 'trip';
-  // Religious-occasion kit is intentionally broad — any faith-based
-  // celebration. We match across faiths because the kit itself is
-  // generic (no per-clergy presets). Order: eid → puja → christmas →
-  // vesak etc., so the heuristic never stalls on ties.
-  if (/\beid|puja|pooja|christmas|vesak|diwali|buddha|holi|ramadan|navratri|দূর্গা|পূজা/i.test(name)) return 'religious';
-  if (/\bbirthday|party|anniversary\b/i.test(name)) return 'party';
-  return 'generic';
+function kitFor(plan: EventPlan): EventKit {
+  return kitForTone(eventTone(plan.type, plan.emoji, plan.name));
 }
 
 const KIT_ORDER: EventKit[] = ['wedding', 'trip', 'religious', 'party', 'generic'];
@@ -79,9 +77,9 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
   const showBanner = useStore(s => s.showBanner);
   const { confirm, dialog: confirmDialog } = useConfirm();
 
-  // Active kit starts at the heuristic-suggested one, falls back to
-  // generic. The user can flip freely.
-  const [activeKit, setActiveKit] = useState<EventKit>(() => suggestKit(plan.name));
+  // Active kit starts at the event's own kind. The user can flip
+  // freely.
+  const [activeKit, setActiveKit] = useState<EventKit>(() => kitFor(plan));
 
   // Auto-collapse once the user already has categories — the picker
   // is a starter tool, not a working surface. Re-open with

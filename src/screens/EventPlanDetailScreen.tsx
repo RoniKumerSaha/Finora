@@ -39,15 +39,16 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useStore } from '../domain/store';
 import * as plans from '../domain/plans';
 import { fmtBDT, fmtDate, fmtDateShort, clampNonNegative } from '../lib/format';
-import { eventToneStyle, eventKindLabel } from '../lib/eventTone';
+import { eventToneStyle, eventKindLabel, eventTone } from '../lib/eventTone';
 import { Button } from '../components/Button';
 import { Field, Input, DateInput } from '../components/Field';
+import { EventTypePicker } from '../components/EventTypePicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { EmojiPicker } from '../components/planner/EmojiPicker';
 import { PresetEventCategories } from '../components/planner/PresetEventCategories';
 import { categorySpent } from '../domain/plans';
 import { uid } from '../domain/ids';
-import type { PlanCategory, PlanItem } from '../domain/types';
+import type { EventTone, PlanCategory, PlanItem } from '../domain/types';
 
 type EventCategory = PlanCategory & { items: PlanItem[]; dueDate?: string };
 
@@ -289,6 +290,7 @@ export function EventPlanDetailScreen() {
   const state = useStore(s => s.state);
   const addCategory = useStore(s => s.addEventCategory);
   const updateEvent = useStore(s => s.updateEventPlan);
+  const seedEventForType = useStore(s => s.seedEventForType);
   const updateCategory = useStore(s => s.updateEventCategory);
   const removeCategory = useStore(s => s.removeEventCategory);
   const setAside = useStore(s => s.setEventCategoryAside);
@@ -406,7 +408,7 @@ export function EventPlanDetailScreen() {
       {/* ═══════════════════════════════════════════════════════════
           THE TICKET
           ═══════════════════════════════════════════════════════════ */}
-      <div className="event-ticket" style={eventToneStyle(ev.emoji, ev.name)}>
+      <div className="event-ticket" style={eventToneStyle(ev.type, ev.emoji, ev.name)}>
         {/* ── The body — the itinerary ─────────────────────────── */}
         <div className="event-ticket__body">
           <div className="event-ticket__head">
@@ -439,7 +441,7 @@ export function EventPlanDetailScreen() {
                     occasion.
 
                     "Today" still marks the day itself. */}
-                {daysToGo === 0 ? 'Today' : eventKindLabel(ev.emoji, ev.name)}
+                {daysToGo === 0 ? 'Today' : eventKindLabel(ev.type, ev.emoji, ev.name)}
               </div>
               <button
                 type="button"
@@ -644,8 +646,19 @@ export function EventPlanDetailScreen() {
       {editingEvent && (
         <EditEventModal
           initialDate={ev.eventDate}
-          onCommit={({ eventDate }) => {
-            if (eventDate !== ev.eventDate) updateEvent(ev.id, { eventDate });
+          initialType={eventTone(ev.type, ev.emoji, ev.name)}
+          onCommit={({ eventDate, type }) => {
+            // Only write what actually changed — the modal's Save
+            // button is disabled when nothing has.
+            const patch: { eventDate?: string; type?: EventTone } = {};
+            if (eventDate !== ev.eventDate) patch.eventDate = eventDate;
+            if (type !== eventTone(ev.type, ev.emoji, ev.name)) patch.type = type;
+            if (Object.keys(patch).length) updateEvent(ev.id, patch);
+            // Changing the kind of an EMPTY event fills it with that
+            // kind's starter list — pick WEDDING, get the wedding
+            // categories. An event the user has already filled in is
+            // theirs, and stays as it is.
+            if (patch.type) seedEventForType(ev.id, patch.type);
             setEditingEvent(false);
           }}
           onCancel={() => setEditingEvent(false)}
@@ -1519,28 +1532,37 @@ function LineItemAmount({
 
 /**
  * Pencil-icon pop-up for the event title's "Edit event details".
- * Lets the user change the date; commits on Save.
+ * Lets the user change the date and the KIND of occasion; commits on
+ * Save.
  *
  * The event-level budget used to live here too, but it's no longer a
  * free-form input — the budget derives from `Σ category.budget` (see
  * `summariseEventPlan`). To bump the total, the user edits a category's
- * budget inline. This modal is now date-only.
+ * budget inline.
+ *
+ * The type strip opens on the event's own answer — its stored type,
+ * or the name's guess when it has none — so it is a place to CORRECT
+ * the stamp, never a second opinion the user has to hunt for.
  *
  * Pure presentational — the parent owns the store.
  */
 function EditEventModal({
   initialDate,
+  initialType,
   onCommit,
   onCancel,
 }: {
   initialDate: string;
-  onCommit: (next: { eventDate: string }) => void;
+  initialType: EventTone;
+  onCommit: (next: { eventDate: string; type: EventTone }) => void;
   onCancel: () => void;
 }) {
   const [dateDraft, setDateDraft] = useState(initialDate);
+  const [typeDraft, setTypeDraft] = useState<EventTone>(initialType);
 
   const dateDirty = dateDraft !== initialDate;
-  const dirty = dateDirty;
+  const typeDirty = typeDraft !== initialType;
+  const dirty = dateDirty || typeDirty;
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -1551,7 +1573,7 @@ function EditEventModal({
   }, [onCancel]);
 
   function commit() {
-    onCommit({ eventDate: dateDraft });
+    onCommit({ eventDate: dateDraft, type: typeDraft });
   }
 
   return createPortal(
@@ -1595,7 +1617,7 @@ function EditEventModal({
 
         <div className="mb-5 pr-8">
           <h3 id="edit-event-title" className="heading h3-modal m-0">
-            Edit event date
+            Edit event
           </h3>
           <div className="text-muted t-12 mt-1">
             The event's total budget is the sum of category budgets — edit a category to adjust the total.
@@ -1613,6 +1635,9 @@ function EditEventModal({
               className="!t-15 !font-semibold tabular"
             />
           </Field>
+          {/* The KIND of occasion — the stamp's word. Changing it
+              recolours the ticket and moves the stamp with it. */}
+          <EventTypePicker value={typeDraft} onChange={setTypeDraft} />
         </div>
 
         <div className="flex justify-end gap-2 mt-6">

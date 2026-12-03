@@ -20,45 +20,47 @@
  * corner carries it, the accent figures carry it, the hover edge
  * carries it, and the paper itself carries nothing.
  *
- * WHERE THE TONE COMES FROM. From the event's NAME. The create form
- * used to open an emoji picker beside the name field, and it was a
- * second, louder way of saying the same thing the name already says
- * — "this is a wedding" — in a form the user had to open a panel to
- * answer. Worse, it defaulted to a beach: every event the user never
- * gave an icon to was stamped JOURNEY and coloured sky, whether it
- * was a tax filing or a project review.
+ * WHERE THE TONE COMES FROM. Three signals, in this order:
  *
- * So the picker is gone, and the NAME decides. An event called
- * "Cox's Bazar trip" is TRIP; "Rahim & Ayesha wedding" is WEDDING;
- * "Durga Puja" is RELIGIOUS; "Toma birthday party" is PARTY; and
- * anything the name says nothing about — "Tax return" — is the
- * plain GENERAL.
+ *   1. THE USER'S OWN CHOICE. The event carries a stored `type`, and
+ *      that is the answer. The user can say "this is a trip" about an
+ *      event whose name says nothing of the sort, and — just as
+ *      importantly — they can CORRECT a wrong guess. A guess the
+ *      user cannot overrule is not an answer, it is a rumour.
  *
- * Older plans still carry an emoji, and it is still consulted — but
- * only when the name says nothing at all.
+ *   2. THE NAME. An event called "Cox's Bazar trip" is TRIP; "Rahim &
+ *      Ayesha wedding" is WEDDING; "Durga Puja" is RELIGIOUS; "Toma
+ *      birthday party" is PARTY; and anything the name says nothing
+ *      about — "Tax return" — is the plain GENERAL. The name guess
+ *      is what fills the create form's picker until the user touches
+ *      it, and it is what an event saved before the type field
+ *      existed still resolves to.
  *
- * The derivation is pure and deterministic: the same event always
- * gets the same tone, and it never needs storing, migrating or
- * syncing.
+ *   3. THE EMOJI. Older plans still carry one, and it is consulted
+ *      only when the name says nothing at all.
+ *
+ * The name guess used to be the ONLY signal, and the create form's
+ * emoji picker was removed in its favour: it was a second, louder
+ * way of saying the same thing the name already says, in a form the
+ * user had to open a panel to answer. What it could not do was
+ * override a wrong guess — and a name like "Toma's wedding send-off
+ * party" says party before it says wedding. Hence the stored type.
  *
  * The tone colours live in `theme.css` as `--tone-<name>` so both
  * themes (and any future light mode) can retune them in one place.
  */
 import type { CSSProperties } from 'react';
+import type { EventTone } from '../domain/types';
+import type { EventKit } from './categoryEmoji';
 
-/**
- * The tone keys an event can carry. One per KIND of occasion — the
- * same five the app's preset kits name, so a card's stamp and the
- * kit that fills it are the same colour.
- */
-export type EventTone = 'rose' | 'sky' | 'amber' | 'violet' | 'jade';
+export type { EventTone };
 
 /**
  * The CSS custom property that holds each tone's colour. Injected
  * inline as `--tone` on the card, then read by the CSS through
  * `color-mix(in srgb, var(--tone) N%, …)`.
  */
-const TONE_VAR: Record<EventTone, string> = {
+export const TONE_VAR: Record<EventTone, string> = {
   rose:   'var(--tone-rose)',
   sky:    'var(--tone-sky)',
   amber:  'var(--tone-amber)',
@@ -165,6 +167,50 @@ export const EVENT_TONE_STAMP: Record<EventTone, string> = {
 };
 
 /**
+ * The five kinds of occasion, in the order the picker shows them —
+ * the four specific ones first, the plain GENERAL last, because it is
+ * what an event gets when nothing more specific is true of it.
+ *
+ * Each carries the WORD the stamp is written in and a one-word gloss
+ * for the picker's sub-label. The word and the tone travel together:
+ * a card stamped WEDDING is rose, and rose is the Wedding kit.
+ */
+export const EVENT_TYPES: ReadonlyArray<{
+  tone: EventTone;
+  label: string;
+  gloss: string;
+}> = [
+  { tone: 'rose',   label: 'WEDDING',   gloss: 'the union' },
+  { tone: 'sky',    label: 'TRIP',      gloss: 'the journey' },
+  { tone: 'amber',  label: 'PARTY',     gloss: 'the celebration' },
+  { tone: 'violet', label: 'RELIGIOUS', gloss: 'the sacred' },
+  { tone: 'jade',   label: 'GENERAL',   gloss: 'everything else' },
+];
+
+/**
+ * The preset KIT each tone fills the plan with.
+ *
+ * The app named the same five kinds twice — once as a tone (here) and
+ * once as a preset kit (`EventKit` in `categoryEmoji.ts`) — and
+ * nothing linked the two. They align one-for-one, so this table
+ * collapses them: the event's type now decides which kit's presets
+ * the planner opens on, and the stamp's word and the kit's name can
+ * never drift apart.
+ */
+export const TONE_FOR_KIT: Record<EventKit, EventTone> = {
+  wedding:   'rose',
+  trip:      'sky',
+  religious: 'violet',
+  party:     'amber',
+  generic:   'jade',
+};
+
+/** The kit the given tone fills the plan with. */
+export function kitForTone(tone: EventTone): EventKit {
+  return (Object.keys(TONE_FOR_KIT) as EventKit[]).find(k => TONE_FOR_KIT[k] === tone) ?? 'generic';
+}
+
+/**
  * The tone the NAME claims, if any.
  *
  * A name hit only counts when the tone is a specific one — the name
@@ -196,16 +242,21 @@ function toneFromEmoji(emoji: string | undefined): EventTone | null {
 }
 
 /**
- * Resolve an event's tone from its name and emoji.
+ * Resolve an event's tone.
  *
- * THE NAME IS THE PRIMARY SIGNAL. The create form has no emoji
- * picker any more — the picker asked the user to answer a question
- * the name already answered, and a wrong default answer was worse
- * than no answer at all. So the name decides, and the emoji (which
- * older plans still carry) is only consulted when the name says
- * nothing.
+ * THE USER'S CHOICE WINS. The stored `type` is the answer whenever
+ * there is one — it is the only signal the user made on purpose, and
+ * the only one they can correct later. The name guess is the
+ * fallback, so an event saved before the type field existed (or one
+ * whose type was never picked) still reads the way it always did.
+ * The emoji (which older plans still carry) is consulted last.
  */
-export function eventTone(emoji: string | undefined, name: string | undefined): EventTone {
+export function eventTone(
+  type: EventTone | undefined,
+  emoji: string | undefined,
+  name: string | undefined,
+): EventTone {
+  if (type) return type;
   const byName = toneFromName(name);
   if (byName) return byName;
   const byEmoji = toneFromEmoji(emoji);
@@ -223,10 +274,11 @@ export function eventTone(emoji: string | undefined, name: string | undefined): 
  * never nonsense.
  */
 export function eventKindLabel(
+  type: EventTone | undefined,
   emoji: string | undefined,
   name: string | undefined,
 ): string {
-  return EVENT_TONE_STAMP[eventTone(emoji, name)];
+  return EVENT_TONE_STAMP[eventTone(type, emoji, name)];
 }
 
 /**
@@ -234,7 +286,11 @@ export function eventKindLabel(
  * the `.event-card` / `.event-ticket` element; the CSS then mixes it
  * into the accent figures, the rules and the stamp.
  */
-export function eventToneStyle(emoji: string | undefined, name: string | undefined): CSSProperties {
-  const tone = eventTone(emoji, name);
+export function eventToneStyle(
+  type: EventTone | undefined,
+  emoji: string | undefined,
+  name: string | undefined,
+): CSSProperties {
+  const tone = eventTone(type, emoji, name);
   return { ['--tone' as string]: TONE_VAR[tone] } as CSSProperties;
 }

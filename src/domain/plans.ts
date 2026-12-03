@@ -12,6 +12,7 @@
  */
 import type {
   EventPlan,
+  EventTone,
   ISODate,
   MonthPlan,
   PlanCategory,
@@ -20,6 +21,8 @@ import type {
 } from './types';
 import { uid } from './ids';
 import { daysBetween } from './math';
+import { PRESET_EVENT_CATEGORIES } from '../lib/categoryEmoji';
+import { kitForTone } from '../lib/eventTone';
 
 /** Day in milliseconds. Single source for the "days to go" arithmetic. */
 export const MS_PER_DAY = 86_400_000;
@@ -262,7 +265,7 @@ export function getEventPlan(state: State, id: string): EventPlan | undefined {
 
 export function addEventPlan(
   state: State,
-  input: { name: string; emoji?: string; eventDate: ISODate; unallocatedBudget?: number },
+  input: { name: string; emoji?: string; type?: EventTone; eventDate: ISODate; unallocatedBudget?: number },
 ): { state: State; id: string } {
   const id = uid();
   // The event's overall budget is no longer a free-form input — it
@@ -285,17 +288,98 @@ export function addEventPlan(
         planned: 0,
         items: [],
       }]
-    : [];
+    // Choosing WEDDING hands the user a WEDDING plan — the
+    // categories a wedding actually has, each dated back from the
+    // event day and each with a first line item to type a figure
+    // into. That is the "predefined event" gesture: pick a kind, get
+    // its starter list, then edit.
+    : presetCategoriesForType(input.type, input.eventDate);
   const plan: EventPlan = {
     id,
     name: input.name.trim(),
     emoji: input.emoji,
+    // The kind of occasion the user picked. Stored so it can be
+    // corrected later — a guess the user cannot overrule is not an
+    // answer. Left undefined when nothing was picked, in which case
+    // the tone falls back to a guess from the name.
+    type: input.type,
     eventDate: input.eventDate,
     budget: 0,
     planned: 0,
     categories,
   };
   return { state: { ...state, eventPlans: [...state.eventPlans, plan] }, id };
+}
+
+/**
+ * The preset rows a kind of occasion opens with.
+ *
+ * Choosing WEDDING on the create form should hand the user a WEDDING
+ * plan — the categories a wedding actually has, each with its date
+ * counted back from the event day and a first line item to type a
+ * figure into. That is the "predefined event" gesture: pick a kind,
+ * get its starter list, then edit.
+ *
+ * A GENERAL event gets nothing. The generic kit's rows are placeholders
+ * ("Other", "Venue", "Food") rather than a real occasion's list, and
+ * seeding an event with them would be noise the user has to delete.
+ */
+export function presetCategoriesForType(
+  type: EventTone | undefined,
+  eventDate: ISODate,
+): EventPlan['categories'] {
+  if (!type) return [];
+  const kit = kitForTone(type);
+  // GENERAL is the plain occasion and its kit's rows are
+  // placeholders — "Other", "Venue", "Food" — not a real list of
+  // anything. Seeding an event with them would be noise the user
+  // has to delete, so a plain event starts empty.
+  if (kit === 'generic') return [];
+  const presets = PRESET_EVENT_CATEGORIES.filter(p => p.kit === kit);
+  return presets.map((p, i) => ({
+    id: uid(),
+    emoji: p.emoji,
+    name: p.name,
+    budget: 0,
+    planned: 0,
+    dueDate: shiftISODate(eventDate, p.suggestedOffsetDays),
+    tone: plans_TONE_AT(i),
+    items: p.defaultItemLabel.trim()
+      ? [{ id: uid(), label: p.defaultItemLabel.trim(), amount: 0, done: false }]
+      : [],
+  }));
+}
+
+/** Shifts an ISO date by N days (negative = earlier). */
+function shiftISODate(iso: ISODate, days: number): ISODate {
+  const d = new Date(iso + 'T00:00:00Z');
+  if (Number.isNaN(d.getTime())) return iso;
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Give an event the starter list for a kind of occasion — but only
+ * when it has no categories of its own.
+ *
+ * This is what happens when the user changes the type of an event
+ * they have just made: picking WEDDING on an empty event should fill
+ * it with the wedding list. But an event the user has already filled
+ * in is THEIR plan, and swapping its categories out from under them
+ * would throw away their work. So the starter list is offered only to
+ * an empty plan.
+ */
+export function seedEventForType(
+  state: State,
+  id: string,
+  type: EventTone,
+): State {
+  const plan = getEventPlan(state, id);
+  if (!plan) return state;
+  if (plan.categories.length > 0) return state;
+  const categories = presetCategoriesForType(type, plan.eventDate);
+  if (categories.length === 0) return state;
+  return updateEventPlan(state, id, { categories });
 }
 
 export function updateEventPlan(state: State, id: string, patch: Partial<Omit<EventPlan, 'id' | 'budget'>>): State {

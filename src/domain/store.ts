@@ -79,6 +79,7 @@ interface Store {
   // ── Plan: Event Planner (PRD §9.15) ──────────────────────────────
   addEventPlan: (input: Parameters<typeof plans.addEventPlan>[1]) => string;
   updateEventPlan: (id: string, patch: Parameters<typeof plans.updateEventPlan>[2]) => void;
+  seedEventForType: (id: string, type: Parameters<typeof plans.seedEventForType>[2]) => void;
   removeEventPlan: (id: string) => void;
   addEventCategory: (id: string, cat: Parameters<typeof plans.addEventCategory>[2], initialItems?: Parameters<typeof plans.addEventCategory>[3]) => void;
   addEventCategories: (id: string, cats: Parameters<typeof plans.addEventCategories>[2]) => void;
@@ -279,6 +280,7 @@ export const useStore = create<Store>((set, get) => ({
     return id;
   },
   updateEventPlan: (id, patch) => runPlan(get, s => plans.updateEventPlan(s, id, patch)),
+  seedEventForType: (id, type) => runPlan(get, s => plans.seedEventForType(s, id, type)),
   removeEventPlan: (id) => runPlan(get, s => plans.removeEventPlan(s, id)),
   addEventCategory: (id, cat, initialItems) => runPlan(get, s => plans.addEventCategory(s, id, cat, initialItems)),
   addEventCategories: (id, cats) => runPlan(get, s => plans.addEventCategories(s, id, cats)),

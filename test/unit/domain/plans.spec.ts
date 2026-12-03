@@ -12,6 +12,10 @@ import {
   batchUpdateMonthCategoryBudgetMap,
   ensureMonthPlan,
   addEventCategories,
+  addEventPlan,
+  updateEventPlan,
+  seedEventForType,
+  presetCategoriesForType,
   patchMonthPlan,
 } from '@/domain/plans';
 import { makeState } from '../../support/state';
@@ -378,4 +382,132 @@ describe('addEventCategories', () => {
    * (not just the helper) — the type union, the kit section, and
    * that bulk-add preserves the seeding rules.
    */
+});
+/* ── The event's TYPE — the kind of occasion ─────────────────────── */
+
+describe('the event type', () => {
+  it('is stored on the plan when the user picks one', () => {
+    const { state, id } = addEventPlan(makeState(), {
+      name: 'Rahim & Ayesha wedding',
+      type: 'rose',
+      eventDate: '2026-12-20',
+    });
+    const plan = state.eventPlans.find(p => p.id === id)!;
+    expect(plan.type).toBe('rose');
+  });
+
+  it('is left unset when nothing was picked, so the name still decides', () => {
+    const { state, id } = addEventPlan(makeState(), {
+      name: 'Durga Puja',
+      eventDate: '2026-12-20',
+    });
+    const plan = state.eventPlans.find(p => p.id === id)!;
+    expect(plan.type).toBeUndefined();
+  });
+
+  it('can be patched afterwards', () => {
+    const { state, id } = addEventPlan(makeState(), {
+      name: 'Durga Puja',
+      type: 'violet',
+      eventDate: '2026-12-20',
+    });
+    const next = updateEventPlan(state, id, { type: 'sky' });
+    expect(next.eventPlans.find(p => p.id === id)!.type).toBe('sky');
+  });
+});
+
+/* ── The starter list a kind of occasion brings ──────────────────── */
+
+describe('presetCategoriesForType', () => {
+  it('gives a wedding the wedding list', () => {
+    const cats = presetCategoriesForType('rose', '2026-12-20');
+    expect(cats.length).toBeGreaterThan(0);
+    expect(cats.map(c => c.name)).toContain('Venue');
+    expect(cats.map(c => c.name)).toContain('Catering');
+    expect(cats.map(c => c.name)).toContain('Photography');
+  });
+
+  it('gives a trip the trip list', () => {
+    const cats = presetCategoriesForType('sky', '2026-12-20');
+    expect(cats.map(c => c.name)).toContain('Transport');
+    expect(cats.map(c => c.name)).toContain('Stay');
+  });
+
+  it('dates each category back from the event day', () => {
+    const cats = presetCategoriesForType('rose', '2026-12-20');
+    const venue = cats.find(c => c.name === 'Venue')!;
+    expect(venue.dueDate).toBe('2026-12-20');
+    // Invitations are suggested 14 days before the day.
+    const invites = cats.find(c => c.name === 'Invitations')!;
+    expect(invites.dueDate).toBe('2026-12-06');
+  });
+
+  it('seeds the first line item so there is something to type into', () => {
+    const cats = presetCategoriesForType('rose', '2026-12-20');
+    const venue = cats.find(c => c.name === 'Venue')!;
+    expect(venue.items).toHaveLength(1);
+    expect(venue.items[0].amount).toBe(0);
+    expect(venue.items[0].label.length).toBeGreaterThan(0);
+  });
+
+  it('gives a GENERAL event nothing — its rows are placeholders', () => {
+    expect(presetCategoriesForType('jade', '2026-12-20')).toEqual([]);
+    expect(presetCategoriesForType(undefined, '2026-12-20')).toEqual([]);
+  });
+
+  it('is what a new event of that kind opens with', () => {
+    const { state, id } = addEventPlan(makeState(), {
+      name: 'Rahim & Ayesha wedding',
+      type: 'rose',
+      eventDate: '2026-12-20',
+    });
+    const plan = state.eventPlans.find(p => p.id === id)!;
+    expect(plan.categories.length).toBeGreaterThan(0);
+    expect(plan.categories.map(c => c.name)).toContain('Catering');
+  });
+});
+
+describe('seedEventForType', () => {
+  const emptyEvent: State = {
+    ...makeState(),
+    eventPlans: [{
+      id: 'evt-empty',
+      name: 'Something',
+      eventDate: '2026-12-20',
+      budget: 0,
+      planned: 0,
+      categories: [],
+    }],
+  };
+
+  it('fills an empty event with the new kind\'s list', () => {
+    const next = seedEventForType(emptyEvent, 'evt-empty', 'rose');
+    const plan = next.eventPlans.find(p => p.id === 'evt-empty')!;
+    expect(plan.categories.length).toBeGreaterThan(0);
+    expect(plan.categories.map(c => c.name)).toContain('Catering');
+  });
+
+  it('leaves an event the user has already filled in alone', () => {
+    const filled: State = {
+      ...makeState(),
+      eventPlans: [{
+        id: 'evt-mine',
+        name: 'My trip',
+        eventDate: '2026-12-20',
+        budget: 0,
+        planned: 0,
+        categories: [{
+          id: 'c1', name: 'Flights', emoji: '✈️', budget: 5000, planned: 0, items: [],
+        }],
+      }],
+    };
+    const next = seedEventForType(filled, 'evt-mine', 'rose');
+    expect(next).toBe(filled);
+    expect(next.eventPlans[0].categories).toHaveLength(1);
+  });
+
+  it('is a no-op for a GENERAL event', () => {
+    const next = seedEventForType(emptyEvent, 'evt-empty', 'jade');
+    expect(next.eventPlans.find(p => p.id === 'evt-empty')!.categories).toEqual([]);
+  });
 });

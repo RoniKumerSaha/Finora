@@ -32,6 +32,17 @@ export type InvestmentType = 'dps' | 'fdr' | 'savings';
 
 export type InvestmentStatus = 'active' | 'matured' | 'closed' | 'rolled_over';
 
+/**
+ * The KIND of occasion an event is. One per tone in the app — the
+ * five kinds the Event Planner's preset kits name, so an event's
+ * stamp and the kit that fills it are the same colour.
+ *
+ * The colour itself and the resolution rules live in
+ * `lib/eventTone.ts`; the type lives here with the rest of the
+ * stored shapes.
+ */
+export type EventTone = 'rose' | 'sky' | 'amber' | 'violet' | 'jade';
+
 export type Theme = 'dark';
 
 export interface Account {
@@ -266,7 +277,15 @@ export interface EventPlan {
   name: string;
   /** Date the event happens. ISO YYYY-MM-DD. */
   eventDate: ISODate;
-  /** Optional short label like "wedding" / "trip" — purely cosmetic. */
+  /** The KIND of occasion — the user picks this. It drives the stamp's
+   *  word and the event's colour.
+   *
+   *  Optional: an event saved before the field existed carries no
+   *  type, and falls back to a guess from its name (see
+   *  `lib/eventTone.ts`). */
+  type?: EventTone;
+  /** An emoji glyph. Older plans carry one; it is the tone's last
+   *  fallback when the name says nothing. */
   emoji?: string;
   /** Total spend budget for the event. Auto-derived from
    *  `Σ category.budget` (see `summariseEventPlan`) and kept on the
