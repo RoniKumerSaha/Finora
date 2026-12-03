@@ -28,6 +28,8 @@ import { Button } from '../components/Button';
 import { Field, Input, Select } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
 import { isPositiveMoney, POSITIVE_MONEY_ERROR, POSITIVE_RATE_ERROR, POSITIVE_TERM_ERROR } from '../lib/validation';
+import { addMonthsISO } from '../domain/math';
+import { fmtDate } from '../lib/format';
 import type { DebtDirection, DebtKind } from '../domain/types';
 
 export function DebtEditScreen() {
@@ -45,6 +47,11 @@ export function DebtEditScreen() {
   const [total, setTotal] = useState(String(debt?.total ?? ''));
   const [person, setPerson] = useState(debt?.person ?? '');
   const [dueDate, setDueDate] = useState(debt?.dueDate ?? '');
+  // The day the money arrived — the near end of the term. Every debt
+  // can have one: on a loan the end date is computed from this, so it
+  // is the date the form edits; on a flat debt it simply marks when
+  // the debt began.
+  const [startDate, setStartDate] = useState(debt?.startDate ?? '');
   // V1.1: loan-kind state, pre-filled from the existing debt. Defaults
   // to off for legacy flat debts.
   const [isLoan, setIsLoan] = useState(debt?.kind === 'loan');
@@ -97,6 +104,24 @@ export function DebtEditScreen() {
   // screen. You only pay interest on money you borrowed, not on
   // money you lent.
   const showLoanToggle = direction === 'i_owe';
+
+  // The term's near end, and the far end derived from it.
+  //
+  // A loan saved BEFORE this form asked for a start date has none
+  // stored — it only has a due date and a term. For those, the near
+  // end is recovered by walking the due date back, so the field opens
+  // on the date the loan actually started rather than blank. The user
+  // can correct it if the recovery was wrong.
+  const legacyStart = isLoan && !startDate && dueDate && Number(termMonths) > 0
+    ? addMonthsISO(dueDate, -Number(termMonths))
+    : '';
+  const effectiveStart = startDate || legacyStart;
+
+  // The far end. A loan's end is what the term works out to, so it is
+  // stated rather than typed — the two can never disagree.
+  const loanEndDate = isLoan && effectiveStart && Number(termMonths) > 0
+    ? addMonthsISO(effectiveStart, Number(termMonths))
+    : null;
 
   if (!debt) {
     return (
@@ -168,7 +193,13 @@ export function DebtEditScreen() {
         direction,
         total: Number(total),
         person: person.trim() || undefined,
-        dueDate: dueDate || undefined,
+        // A LOAN stores the start it was given and the end the term
+        // works out to. A FLAT debt stores the due date the user
+        // typed — it has no schedule, so there is nothing to derive.
+        // The START is common to both: it is the day the money
+        // arrived, and it is the near end of the span on the slip.
+        dueDate: keepsLoan ? (loanEndDate ?? undefined) : (dueDate || undefined),
+        startDate: effectiveStart || undefined,
         kind: keepsLoan ? 'loan' as DebtKind : undefined,
         interestRate: keepsLoan ? Number(interestRate) : undefined,
         termMonths: keepsLoan && termMonths ? Number(termMonths) : undefined,
@@ -343,16 +374,49 @@ export function DebtEditScreen() {
                   </div>
                 </div>
 
+                {/* THE DATES — the near end and the far end of the
+                    term. Every debt has a start: the day the money
+                    arrived. A LOAN's far end is what the term works
+                    out to, so it is stated under the field rather than
+                    asked for. A FLAT IOU has no schedule, so its far
+                    end is the due date the user typed. */}
                 <div className="dfline">
                   <div>
-                    <div className="dfline__label">Due date (optional)</div>
+                    <div className="dfline__label">Start date (optional)</div>
                   </div>
                   <div>
-                    <Field label="Due date (optional)" hideLabel>
-                      <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+                    <Field
+                      label="Start date (optional)"
+                      hideLabel
+                      hint={
+                        isLoan
+                          ? (loanEndDate
+                            ? `Ends ${fmtDate(loanEndDate)}`
+                            : 'The end date follows from the start and the term.')
+                          : undefined
+                      }
+                    >
+                      <Input
+                        type="date"
+                        value={effectiveStart}
+                        onChange={e => setStartDate(e.target.value)}
+                      />
                     </Field>
                   </div>
                 </div>
+
+                {!isLoan && (
+                  <div className="dfline">
+                    <div>
+                      <div className="dfline__label">Due date (optional)</div>
+                    </div>
+                    <div>
+                      <Field label="Due date (optional)" hideLabel>
+                        <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+                      </Field>
+                    </div>
+                  </div>
+                )}
 
                 {/* V1.1: optional loan toggle — same shape as DebtAddScreen.
                     Pre-filled from `debt.kind` / `debt.interestRate` / `debt.termMonths`.

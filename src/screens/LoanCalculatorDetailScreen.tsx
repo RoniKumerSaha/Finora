@@ -30,6 +30,7 @@ import { useConfirm } from '../components/ConfirmDialog';
 import { Field, Input } from '../components/Field';
 import { DurationField } from '../components/DurationField';
 import { SaveResetBar } from '../components/planner/SaveResetBar';
+import { TermSpan } from '../components/TermSpan';
 import { fmtBDT, fmtDate, fmtDateShort } from '../lib/format';
 import { formatDuration } from '../domain/duration';
 
@@ -288,6 +289,27 @@ export function LoanCalculatorDetailScreen() {
               </div>
             </div>
 
+            {/* ═══ THE TERM SPAN ═══════════════════════════════
+                The window the projection covers: the first payment
+                date on the left, the last one on the right. The
+                schedule's own two bookends, gathered into one span
+                so the reader can see the projection's length without
+                counting rows in the table below.
+
+                The left end is the schedule's FIRST row, not the
+                raw `startDate` — the schedule dates its first
+                installment one month after the start date, so using
+                the raw value here put "Starts on" a month before the
+                first row of the table underneath it. Same for the
+                right end. Both now read off the rows themselves, so
+                the span, the tally and the table all agree. */}
+            <TermSpan
+              openDate={rows.length > 0 ? rows[0].dueDate : plan.startDate}
+              matureDate={rows.length > 0 ? rows[rows.length - 1].dueDate : null}
+              openLabel="Starts on"
+              matureLabel="Ends on"
+            />
+
             {/* The SCHEDULE — what a PROJECTION can honestly show.
 
                 A projection has made no payments, so there is NO
@@ -314,16 +336,11 @@ export function LoanCalculatorDetailScreen() {
               </span>
             </div>
 
-            {/* The tally — the schedule's two bookends. */}
-            {rows.length > 0 && (
-              <div className="debt-cert__tally tabular">
-                <span className="pip" aria-hidden />
-                <span>
-                  First payment <b>{fmtDate(rows[0].dueDate)}</b>
-                  {MIDDOT} Last <b>{fmtDate(rows[rows.length - 1].dueDate)}</b>
-                </span>
-              </div>
-            )}
+            {/* The "first payment … last …" tally is gone. It stated
+                the schedule's two bookends — the same two dates the
+                term span above now prints as "Starts on" and "Ends
+                on". Two tallies carrying the same pair of dates made
+                the reader check which one was authoritative. */}
 
             <div className="debt-cert__note">
               <strong>Projection only.</strong> Actual loan terms may include fees,

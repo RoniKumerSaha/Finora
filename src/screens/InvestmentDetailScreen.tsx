@@ -49,6 +49,7 @@ import { Field, Input } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
 import { isPositiveMoney, POSITIVE_MONEY_ERROR } from '../lib/validation';
 import { Pill } from '../components/Pill';
+import { TermSpan } from '../components/TermSpan';
 import type { Account, Investment } from '../domain/types';
 
 const MIDDOT = '\u00B7';
@@ -387,6 +388,21 @@ export function InvestmentDetailScreen() {
               )}
             </div>
 
+            {/* ═══ THE TERM SPAN ══════════════════════════════
+                The lifespan of the holding, printed as one span:
+                the day the money went in, and the day the bank pays
+                it back. The open date was recorded all along — the
+                certificate just never printed it, so a reader could
+                not tell a five-year scheme from a one-year one
+                without doing the subtraction themselves. */}
+            <TermSpan
+              openDate={inv.startDate}
+              matureDate={mat ? mat.toISOString().slice(0, 10) : null}
+              openLabel="Opened on"
+              matureLabel="Matures on"
+              matured={status !== 'active'}
+            />
+
             {/* ═══ THE DEPOSIT FACTS ═══════════════════════════
                 NO progress bar on this page.
 
@@ -441,17 +457,13 @@ export function InvestmentDetailScreen() {
                     ) : null}
                   </>
                 ) : deposited ? (
-                  <>
-                    <b>{fmtBDT(Number(inv.principal) || 0)}</b> deposited
-                    {MIDDOT} matures{' '}
-                    <b>{mat ? fmtDate(mat.toISOString().slice(0, 10)) : '—'}</b>
-                  </>
+                  // The maturity date is NOT repeated here — the term
+                  // span above already prints it as "Matures on". This
+                  // note is about the DEPOSIT, and it has one job: to
+                  // say whether the money has gone in.
+                  <><b>{fmtBDT(Number(inv.principal) || 0)}</b> deposited</>
                 ) : (
-                  <>
-                    <b>Nothing deposited yet</b>
-                    {MIDDOT} matures{' '}
-                    <b>{mat ? fmtDate(mat.toISOString().slice(0, 10)) : '—'}</b>
-                  </>
+                  <><b>Nothing deposited yet</b></>
                 )}
               </div>
             </div>

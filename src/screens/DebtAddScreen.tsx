@@ -38,8 +38,8 @@ import {
 } from '../components/AddSlip';
 import { isPositiveMoney } from '../lib/validation';
 import { ArrowUp, ArrowDown } from '../components/icons/Icons';
-import { accountBalance, loanEMI } from '../domain/math';
-import { fmtBDT } from '../lib/format';
+import { accountBalance, loanEMI, addMonthsISO } from '../domain/math';
+import { fmtBDT, fmtDate } from '../lib/format';
 import type { DebtDirection, DebtKind } from '../domain/types';
 
 export function DebtAddScreen() {
@@ -56,6 +56,10 @@ export function DebtAddScreen() {
   const [accountId, setAccountId] = useState(state.accounts[0]?.id ?? '');
   const [person, setPerson] = useState('');
   const [dueDate, setDueDate] = useState('');
+  // The day the money arrived. On a LOAN this is the term's near end
+  // and the end date is computed from it; on a FLAT debt it marks
+  // when the debt began, alongside the due date.
+  const [startDate, setStartDate] = useState('');
   // V1.1 (Loan-kind Debt): collapsed by default. Flipping the toggle
   // on exposes the rate + term fields and sets kind to 'loan'.
   // Only meaningful when direction === 'i_owe' — you only pay interest
@@ -95,6 +99,17 @@ export function DebtAddScreen() {
 
   const emi = isLoan ? loanEMI(totalNum, Number(interestRate) || 0, Number(termMonths) || 0) : 0;
   const totalRepaid = isLoan ? emi * (Number(termMonths) || 0) : totalNum;
+
+  // The END of a loan's term, computed from the start the user typed
+  // and the term they chose. A loan's end is not a free choice — it
+  // is what the term makes it — so the form states it rather than
+  // asking for it, and the two can never disagree.
+  //
+  // addMonthsISO clamps the day-of-month to the target month's last
+  // day, so a loan starting 31 Jan ends 28/29 Feb.
+  const loanEndDate = isLoan && startDate && Number(termMonths) > 0
+    ? addMonthsISO(startDate, Number(termMonths))
+    : null;
 
   function onToggleLoan(on: boolean) {
     setIsLoan(on);
@@ -170,7 +185,13 @@ export function DebtAddScreen() {
           direction,
           total: Number(total),
           person: person.trim() || undefined,
-          dueDate: dueDate || undefined,
+          // A LOAN stores the start it was given and the end the term
+          // works out to. A FLAT debt stores the due date the user
+          // typed — it has no schedule, so there is nothing to derive.
+          // Both store the start date: it is the near end of the span
+          // every debt has.
+          dueDate: isLoan ? (loanEndDate ?? undefined) : (dueDate || undefined),
+          startDate: startDate || undefined,
           kind: isLoan ? 'loan' as DebtKind : undefined,
           interestRate: isLoan ? Number(interestRate) : undefined,
           termMonths: isLoan && termMonths ? Number(termMonths) : undefined,
@@ -303,14 +324,42 @@ export function DebtAddScreen() {
           />
         </Blank>
 
-        <Blank label="Due on" empty={!dueDate}>
+        {/* THE DATES — the span of the debt, and which end the form
+            asks for depends on what kind of debt this is.
+
+            EVERY debt has a near end: the day the money arrived. The
+            user knows that date — "I borrowed this in March" — so it
+            is asked of every debt, flat or loan.
+
+            A FLAT IOU has no schedule: the money is simply owed back
+            by a day, so its far end is a free choice and the form
+            asks for it too.
+
+            A LOAN has a term, and a term's far end is not a free
+            choice — it is what the term works out to. So for a loan
+            the form STATES the end date under the start date rather
+            than asking for it. Asking for both meant the two could
+            disagree, and a loan with a start date after its end date
+            was not even rejected. */}
+        <Blank label="Started on" empty={!startDate}>
           <input
             type="date"
-            value={dueDate}
-            onChange={e => setDueDate(e.target.value)}
-            aria-label="Due date"
+            value={startDate}
+            onChange={e => setStartDate(e.target.value)}
+            aria-label="Start date"
           />
         </Blank>
+
+        {!isLoan && (
+          <Blank label="Due on" empty={!dueDate}>
+            <input
+              type="date"
+              value={dueDate}
+              onChange={e => setDueDate(e.target.value)}
+              aria-label="Due date"
+            />
+          </Blank>
+        )}
 
         {/* The loan terms are conditional — interest may or may not
             exist, so they live in their own block, not scattered
@@ -364,6 +413,28 @@ export function DebtAddScreen() {
                 bare
               />
             </Blank>
+
+            {/* The far end of the term, STATED rather than asked for.
+                It is a consequence of the term and the start date, so
+                it sits in the loan block — beside the term that
+                produced it — and not in the blanks where the user
+                types. Once both are known it names the day; until
+                then it says what it is waiting for. */}
+            <Blank
+              label="Ends on"
+              empty={!loanEndDate}
+              hint={
+                loanEndDate
+                  ? undefined
+                  : startDate
+                    ? 'Set the term to work out the end date.'
+                    : 'Set the start date and the term to work out the end date.'
+              }
+            >
+              <span className="t-13 text-ink">
+                {loanEndDate ? fmtDate(loanEndDate) : '—'}
+              </span>
+            </Blank>
           </>
         )}
 
@@ -385,6 +456,14 @@ export function DebtAddScreen() {
               {isLoan && emi > 0 && (
                 <>
                   {' '}Pay <b>{fmtBDT(emi)}</b> a month for {Number(termMonths)} months to clear it.
+                </>
+              )}
+              {/* The span, once both ends are known. Stated here so
+                  the reader can see the whole term before saving —
+                  this is the sentence the slip will carry. */}
+              {isLoan && loanEndDate && startDate && (
+                <>
+                  {' '}Running from <b>{fmtDate(startDate)}</b> to <b>{fmtDate(loanEndDate)}</b>.
                 </>
               )}
             </>
@@ -420,6 +499,10 @@ export function DebtAddScreen() {
             ...(isLoan ? [
               { k: 'Interest', v: interestRate ? `${Number(interestRate)}% / yr` : '—' },
               { k: 'Monthly', v: emi > 0 ? fmtBDT(emi) : '—' },
+              // The term's two ends, so the reader sees the span the
+              // loan covers before they save it.
+              { k: 'Starts', v: startDate ? fmtDate(startDate) : '—' },
+              { k: 'Ends', v: loanEndDate ? fmtDate(loanEndDate) : '—' },
             ] : []),
             { k: 'Total repaid', v: isLoan && emi === 0 ? '—' : (total.trim() ? fmtBDT(totalRepaid) : '—'), total: true },
           ]}

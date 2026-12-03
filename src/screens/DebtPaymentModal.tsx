@@ -25,7 +25,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../domain/store';
 import * as transactions from '../domain/transactions';
-import { loanEMI, loanPaymentSplit } from '../domain/math';
+import { loanEMI, loanPayoffAmount, loanPaymentSplitAt } from '../domain/math';
 import { fmtBDT } from '../lib/format';
 import { Button } from '../components/Button';
 import { Field, Input, Select } from '../components/Field';
@@ -56,14 +56,29 @@ export function DebtPaymentModal({ debt, outstandingAtOpen, onClose }: Props) {
   const txType: TxType = debt.direction === 'i_owe' ? 'expense' : 'income';
   const rate = Number(debt.interestRate) || 0;
 
-  // Pre-fill amount from the standard EMI if the loan has a term.
-  // For flat-kind debts, leave the field empty so the user types what
-  // they actually paid. `Math.round` keeps the input tidy — UI is
-  // integer taka.
+  // The amount the box opens on.
+  //
+  // The standard EMI is computed from the ORIGINAL principal over the
+  // whole term, so it stays a full amortisation slice for the loan's
+  // entire life. Near the end that is wrong: the debt may be only a
+  // few thousand taka from closing, and a full EMI would overpay it.
+  // The last payment of a loan is always SMALLER than the EMI —
+  // it is the remaining principal plus one month's interest — so when
+  // the payoff figure comes to less than the EMI, the payoff is what
+  // the box should open on.
+  //
+  // For flat-kind debts the field stays empty: there is no schedule,
+  // so the user types what they actually paid.
   const emi = isLoan && debt.termMonths && debt.termMonths > 0
     ? Math.round(loanEMI(Number(debt.total) || 0, rate, debt.termMonths))
     : 0;
-  const [amount, setAmount] = useState(emi > 0 ? String(emi) : '');
+  const payoff = isLoan && outstandingAtOpen > 0
+    ? loanPayoffAmount(outstandingAtOpen, rate)
+    : 0;
+  // The payoff wins when it is the SMALLER number — that is the
+  // situation where a full EMI would overshoot what is owed.
+  const prefill = emi > 0 ? Math.min(emi, payoff) : 0;
+  const [amount, setAmount] = useState(prefill > 0 ? String(prefill) : '');
   const [date, setDate] = useState(todayISO());
   const [note, setNote] = useState('');
 
@@ -81,10 +96,17 @@ export function DebtPaymentModal({ debt, outstandingAtOpen, onClose }: Props) {
 
   // Live split preview — lets the user see the split before saving.
   // Loan-kind only; for flat-kind the preview stays zeroed.
+  //
+  // The split is replayed with the payment inserted at ITS OWN DATE,
+  // so a backdated payment is measured against the balance that really
+  // was outstanding on that day. The principal is capped at the
+  // balance remaining at that point in the replay, so it can never
+  // exceed what the debt holds — and the surplus is whatever the
+  // payment carried beyond that.
   const amt = Number(amount) || 0;
   const preview = isLoan && amt > 0
-    ? loanPaymentSplit(outstandingAtOpen, amt, rate)
-    : { interest: 0, principal: 0 };
+    ? loanPaymentSplitAt(debt, state.transactions, { amount: amt, date })
+    : { interest: 0, principal: 0, paid: 0, surplus: 0, clearsDebt: false, outstandingAfter: 0 };
   const underpayment = isLoan && preview.interest > 0 && preview.principal === 0 && amt > 0;
 
   // Escape-to-close + focus the amount field on open.
@@ -152,9 +174,13 @@ export function DebtPaymentModal({ debt, outstandingAtOpen, onClose }: Props) {
     }
     try {
       const beforeOutstanding = outstandingAtOpen;
+      // The split is computed the SAME way the preview computed it —
+      // replaying the ledger with this payment at its own date — so
+      // the toast can never disagree with the numbers the user
+      // approved a moment earlier.
       const split = isLoan
-        ? loanPaymentSplit(beforeOutstanding, Number(amount), rate)
-        : { interest: 0, principal: 0 };
+        ? loanPaymentSplitAt(debt, state.transactions, { amount: Number(amount), date })
+        : { interest: 0, principal: 0, paid: 0, surplus: 0, clearsDebt: false, outstandingAfter: 0 };
       update(s => transactions.add(s, {
         type: txType,
         amount: Number(amount),
@@ -171,7 +197,13 @@ export function DebtPaymentModal({ debt, outstandingAtOpen, onClose }: Props) {
         ? `Payment ${verb} — ${fmtBDT(split.interest)} interest, ${fmtBDT(split.principal)} principal`
         : `Payment ${verb} — ${fmtBDT(Number(amount))}`;
       const toastWhy = isLoan
-        ? `Outstanding reduced from ${fmtBDT(beforeOutstanding)} to ${fmtBDT(Math.max(0, beforeOutstanding - split.principal))}.${underpayment ? ' — underpayment: this didn\'t cover the month\'s interest.' : ''}`
+        ? (split.clearsDebt
+            ? 'The debt is cleared.'
+            : `Outstanding reduced from ${fmtBDT(beforeOutstanding)} to ${fmtBDT(split.outstandingAfter)}.`)
+          + (split.surplus > 0
+            ? ` ${fmtBDT(split.surplus)} was more than the debt needed.`
+            : '')
+          + (underpayment ? ' — underpayment: this didn\'t cover the month\'s interest.' : '')
         : undefined;
       showToast({
         kind: 'success',
@@ -243,6 +275,15 @@ export function DebtPaymentModal({ debt, outstandingAtOpen, onClose }: Props) {
           <Field
             label="Amount"
             error={amountInvalid ? POSITIVE_MONEY_ERROR : undefined}
+            hint={
+              // When the payoff figure is what the box opens on, say so
+              // and give the amount in plain words — the user can see
+              // the number they are about to type is the one that
+              // clears the balance.
+              isLoan && prefill > 0 && prefill === payoff && payoff < emi
+                ? `Payoff — ${fmtBDT(payoff)} clears the debt.`
+                : undefined
+            }
           >
             <Input
               type="number"
@@ -278,7 +319,13 @@ export function DebtPaymentModal({ debt, outstandingAtOpen, onClose }: Props) {
 
           {/* Live split preview — loan-kind only. The whole point of the
               preview is to show where the money goes; flat-kind has no
-              split so we hide this block entirely. */}
+              split so we hide this block entirely.
+
+              The three figures must add up to what the user typed. When
+              the payment carries more than the debt needs, the surplus
+              is shown as its own line — otherwise the split silently
+              appears to lose money, and a user who cannot account for
+              the gap stops trusting the number. */}
           {isLoan && amt > 0 && (
             <div
               className="rounded-btn px-3.5 py-3 t-12 leading-relaxed"
@@ -292,7 +339,30 @@ export function DebtPaymentModal({ debt, outstandingAtOpen, onClose }: Props) {
                 <span className="text-danger">{fmtBDT(preview.interest)}</span> interest
                 {' · '}
                 <span className="text-primary">{fmtBDT(preview.principal)}</span> principal
+                {preview.surplus > 0 && (
+                  <>
+                    {' · '}
+                    <span className="text-muted">{fmtBDT(preview.surplus)}</span> surplus
+                  </>
+                )}
               </div>
+              {preview.surplus > 0 && (
+                <div className="mt-2 leading-relaxed">
+                  {preview.clearsDebt
+                    ? `This clears the debt — ${fmtBDT(preview.surplus)} more than the ${fmtBDT(preview.principal)} still owed.`
+                    : `${fmtBDT(preview.surplus)} is more than this payment needs.`}
+                </div>
+              )}
+              {preview.clearsDebt && preview.surplus === 0 && (
+                <div className="mt-2 leading-relaxed">
+                  This clears the debt.
+                </div>
+              )}
+              {!preview.clearsDebt && preview.outstandingAfter > 0 && (
+                <div className="mt-2 leading-relaxed">
+                  {fmtBDT(preview.outstandingAfter)} still owed after this.
+                </div>
+              )}
               {underpayment && (
                 <div
                   className="mt-2 t-12 leading-relaxed rounded-pill px-2 py-1 inline-block"

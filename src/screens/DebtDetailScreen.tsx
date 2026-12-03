@@ -23,11 +23,12 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../domain/store';
 import * as debts from '../domain/debts';
-import { accountBalance, debtOutstanding, loanEMI, loanPaymentSplit } from '../domain/math';
+import { accountBalance, debtEndDate, debtOutstanding, debtStartDate, loanEMI, loanPaymentSplit, loanPayoffAmount } from '../domain/math';
 import { fmtBDT, fmtDate } from '../lib/format';
 import { Button } from '../components/Button';
 import { useConfirm } from '../components/ConfirmDialog';
 import { ProgressRail } from '../components/planner/ProgressRail';
+import { TermSpan } from '../components/TermSpan';
 
 const MIDDOT = '\u00B7';
 
@@ -157,8 +158,17 @@ export function DebtDetailScreen() {
 
   // The next payment the slip expects — the standard EMI for a loan,
   // or the remaining balance for a flat note.
+  //
+  // Near the end of a loan the EMI overstates what is actually owed:
+  // the EMI is a full amortisation slice computed from the ORIGINAL
+  // principal, but the last payment is the remaining principal plus
+  // one month's interest, which is smaller. So when the payoff figure
+  // comes to less than the EMI, the payoff is the next payment.
+  const payoffAmount = debtIsLoan && outstanding > 0
+    ? loanPayoffAmount(outstanding, rate)
+    : 0;
   const nextPayment = debtIsLoan && monthlyEmi > 0
-    ? monthlyEmi
+    ? Math.min(monthlyEmi, payoffAmount || monthlyEmi)
     : outstanding;
 
   // When fully paid, look up the most-recently-used account from the
@@ -311,6 +321,34 @@ export function DebtDetailScreen() {
               </div>
             )}
 
+            {/* ═══ THE TERM SPAN ═══════════════════════════════
+                The two ends of the promise. A LOAN has both: the
+                day the money arrived, and the day the last
+                installment falls due. The far end is DERIVED from the
+                near one by the term — a loan's end is not a free
+                choice, it is what the term makes it — so the slip
+                states it rather than the user guessing it. A FLAT
+                IOU has only the second end: an informal loan has no
+                schedule, so it has no open date to report and the
+                empty end says so rather than pretending the record
+                is complete.
+
+                The right-hand label differs by kind, because the two
+                debts genuinely end differently. A loan ENDS — it has
+                a schedule and a last installment, so "Ends on" names
+                the day the schedule runs out. "Due on" on a loan
+                read as "the next payment is due", which pointed at
+                the wrong date entirely. A flat IOU has no schedule
+                at all, just a day the money is owed by, so "Due on"
+                is the honest word for it. */}
+            <TermSpan
+              openDate={debtStartDate(debt)}
+              matureDate={debtEndDate(debt)}
+              openLabel="Started on"
+              matureLabel={debtIsLoan ? 'Ends on' : 'Due on'}
+              matured={isFullyPaid}
+            />
+
             {/* The rail — the share of the PRINCIPAL already retired.
                 It is the same bar the debts list card carries, and it
                 measures the same thing: on a loan every payment also
@@ -343,13 +381,19 @@ export function DebtDetailScreen() {
               />
             )}
 
-            {/* The tally — the next payment the slip expects. */}
+            {/* The tally — the next payment the slip expects.
+
+                It carries NO date. `debt.dueDate` is the loan's FINAL
+                maturity — the day the last installment lands — so
+                printing it here said "next payment … due 1 Sep 2026"
+                when 1 Sep 2026 was in fact the END of the schedule.
+                That sentence was wrong on its own, and the term span
+                above already prints the loan's real dates. */}
             {!isFullyPaid && nextPayment > 0 && (
               <div className="debt-cert__tally tabular">
                 <span className="pip" aria-hidden />
                 <span>
                   Next payment <b>{fmtBDT(nextPayment)}</b>
-                  {debt.dueDate ? <> due <b>{fmtDate(debt.dueDate)}</b></> : null}
                 </span>
               </div>
             )}
@@ -387,16 +431,12 @@ export function DebtDetailScreen() {
               </div>
             )}
 
-            {/* The footnote. Only the due date belongs here: the
-                polarity of the ledger (payments are expenses, receipts
-                are income) is stated once, in the ledger's own
-                section, and repeating it here made the same sentence
-                appear twice on one page. */}
-            {debt.dueDate && (
-              <div className="debt-cert__note">
-                <strong>Due {fmtDate(debt.dueDate)}.</strong>
-              </div>
-            )}
+            {/* The footnote is gone. It used to carry the due date,
+                which made the same date appear three times on one
+                slip — the term span, the next-payment tally and this
+                line all printed it. The term span states the dates
+                in the document's own voice, once, where the reader
+                looks for them. */}
           </section>
 
           <section
