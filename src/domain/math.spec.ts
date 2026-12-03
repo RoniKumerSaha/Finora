@@ -26,18 +26,18 @@ import {
   daysToMaturity,
   goalSaved,
   goalProgress,
+  goalTarget,
   dpsMaturityValue,
   dpsContributedSoFar,
   dpsPaidOutSoFar,
   dpsCurrentValue,
-  dpsLedger,
   investmentMaturityValueTyped,
   investmentValue,
   computeNetWorth,
   averageMonthlyExpenses,
   loanPaymentSplit,
-} from './math';
-import type { Account, Debt, Goal, Investment, Transaction } from './types';
+} from '@/domain/math';
+import type { Account, Debt, Goal, Investment, Transaction } from '@/domain/types';
 
 const NOW = '2026-08-13';
 
@@ -113,25 +113,47 @@ describe('R3 — account balance', () => {
 });
 
 describe('R5 — goal required per month', () => {
+  // A goal stores no figure of its own — the figure is the SUM of its
+  // steps' amounts, so the fixture carries the number on a step.
+  const goalWith = (amount: number, targetDate?: string): Goal => ({
+    id: 'g1', name: 'g',
+    steps: [{ id: 's1', label: 'one', done: false, amount, createdAt: NOW }],
+    targetDate, createdAt: NOW,
+  });
+
   it('returns positive number when on track', () => {
-    const goal: Goal = { id: 'g1', name: 'g', target: 12000, saved: 0, contributions: [], targetDate: '2027-02-13', createdAt: NOW };
+    const goal = goalWith(12000, '2027-02-13');
     // 6 months left from 2026-08-13.
     expect(goalRequiredPerMonth(goal, 0, NOW)).toBe(2000);
   });
   it('returns 0 when goal is met', () => {
-    const goal: Goal = { id: 'g1', name: 'g', target: 100, saved: 100, contributions: [], targetDate: '2099-01-01', createdAt: NOW };
+    const goal = goalWith(100, '2099-01-01');
     expect(goalRequiredPerMonth(goal, 100, NOW)).toBe(0);
   });
   it('returns Infinity when expired', () => {
-    const goal: Goal = { id: 'g1', name: 'g', target: 1000, saved: 0, contributions: [], targetDate: '2026-01-01', createdAt: NOW };
+    const goal = goalWith(1000, '2026-01-01');
     expect(goalRequiredPerMonth(goal, 0, NOW)).toBe(Infinity);
   });
+  it('returns 0 when the goal has no figure', () => {
+    const goal: Goal = { id: 'g1', name: 'g', steps: [], targetDate: '2027-02-13', createdAt: NOW };
+    expect(goalRequiredPerMonth(goal, 0, NOW)).toBe(0);
+  });
   it('isGoalCompleted + isGoalExpired', () => {
-    const g: Goal = { id: 'g1', name: 'g', target: 100, saved: 50, contributions: [], targetDate: '2099-01-01', createdAt: NOW };
+    const g = goalWith(100, '2099-01-01');
     expect(isGoalCompleted(g, 50)).toBe(false);
     expect(isGoalCompleted(g, 100)).toBe(true);
     expect(isGoalExpired({ ...g, targetDate: '2025-01-01' }, NOW)).toBe(true);
     expect(isGoalExpired(g, NOW)).toBe(false);
+  });
+  it('goalTarget sums the step amounts', () => {
+    expect(goalTarget({
+      id: 'g1', name: 'g', createdAt: NOW,
+      steps: [
+        { id: 's1', label: 'a', done: false, amount: 500, createdAt: NOW },
+        { id: 's2', label: 'b', done: false, amount: 250, createdAt: NOW },
+        { id: 's3', label: 'c', done: false, createdAt: NOW },
+      ],
+    })).toBe(750);
   });
 });
 
@@ -203,38 +225,38 @@ describe('R9 / R10 — investment maturity', () => {
   });
 });
 
-// ---------- R6 — goal saved (stored, but plan-only) ----------
+// ---------- R6 — goal saved (supplied by the caller) ----------
 
-describe('R6 — goal saved (stored on goal.contributions)', () => {
+describe('R6 — goal saved (not stored on the goal)', () => {
   const goal: Goal = {
-    id: 'g1', name: 'g', target: 1000, saved: 350, contributions: [
-      { id: 'c1', amount: 100, date: '2026-08-01' },
-      { id: 'c2', amount: 250, date: '2026-08-02' },
-    ], targetDate: '2099-01-01', createdAt: NOW,
+    id: 'g1', name: 'g', createdAt: NOW, targetDate: '2099-01-01',
+    steps: [{ id: 's1', label: 'one', done: false, amount: 1000, createdAt: NOW }],
   };
-  it('goalSaved reads the stored total, not transaction aggregates', () => {
-    // Even with stray txns around, no derivation happens — goals are
-    // plan-only and don't read from transactions.
-    expect(goalSaved(goal)).toBe(350);
+  it('goalSaved reads the value it is given', () => {
+    // Goals are plan-only — they don't read from transactions, and
+    // they no longer keep a running total of their own.
+    expect(goalSaved(goal, 350)).toBe(350);
   });
-  it('zero when saved is 0', () => {
-    const empty: Goal = { ...goal, saved: 0, contributions: [] };
-    expect(goalSaved(empty)).toBe(0);
+  it('zero when nothing has been set aside', () => {
+    expect(goalSaved(goal)).toBe(0);
   });
   it('goalProgress caps at 1.0', () => {
-    const overFunded: Goal = { ...goal, saved: 9999, target: 1000 };
-    expect(goalProgress(overFunded)).toBe(1);
+    expect(goalProgress(goal, 9999)).toBe(1);
+  });
+  it('goalProgress is 0 when the goal has no figure', () => {
+    const noFigure: Goal = { ...goal, steps: [] };
+    expect(goalProgress(noFigure, 500)).toBe(0);
   });
   it('goalRequiredPerMonth uses the supplied saved value', () => {
     // Goal with targetDate ~6 months out from 2026-08-13:
-    //   targetDate = 2027-02-13, target = 1200, saved = 200
+    //   targetDate = 2027-02-13, figure = 1200, saved = 200
     //   remaining = 1000, months left = 6
     //   → 1000 / 6 ≈ 166.67 / month
     const g: Goal = {
-      id: 'g2', name: 'g', target: 1200, saved: 200,
-      contributions: [], targetDate: '2027-02-13', createdAt: NOW,
+      id: 'g2', name: 'g', targetDate: '2027-02-13', createdAt: NOW,
+      steps: [{ id: 's1', label: 'one', done: false, amount: 1200, createdAt: NOW }],
     };
-    expect(goalRequiredPerMonth(g, g.saved, NOW)).toBeCloseTo(1000 / 6, 5);
+    expect(goalRequiredPerMonth(g, 200, NOW)).toBeCloseTo(1000 / 6, 5);
   });
 });
 
@@ -310,51 +332,6 @@ describe('DPS — contributions aggregated from transactions', () => {
   it('dpsPaidOutSoFar returns 0 when no payouts', () => {
     expect(dpsPaidOutSoFar(inv, [])).toBe(0);
   });
-
-  it('dpsLedger counts installments and totals only linked expenses', () => {
-    const txs: Transaction[] = [
-      tx({ type: 'expense', amount: 5000, linkedInvestmentId: 'd1', date: '2026-02-01' }),
-      tx({ type: 'expense', amount: 5000, linkedInvestmentId: 'd1', date: '2026-03-01' }),
-      tx({ type: 'expense', amount: 5000, linkedInvestmentId: 'd1', date: '2026-04-01' }),
-      tx({ type: 'income',  amount: 5000, linkedInvestmentId: 'd1', date: '2026-05-01' }),
-      tx({ type: 'expense', amount: 5000, linkedInvestmentId: 'd2', date: '2026-02-01' }),
-    ];
-    const ledger = dpsLedger(inv, txs);
-    expect(ledger.installmentsPaid).toBe(3);
-    expect(ledger.contributed).toBe(15000);
-    expect(ledger.lastDeposit).toEqual({ date: '2026-04-01', amount: 5000 });
-  });
-
-  it('dpsLedger next due date is the start day in the month after the last deposit', () => {
-    // The scheme starts on the 27th, so every installment is due on
-    // the 27th. The last deposit was in October, so the next one is
-    // 27 November — the schedule never drifts.
-    const started27th: Investment = { ...inv, startDate: '2026-08-27' };
-    const txs: Transaction[] = [
-      tx({ type: 'expense', amount: 5000, linkedInvestmentId: 'd1', date: '2026-09-27' }),
-      tx({ type: 'expense', amount: 5000, linkedInvestmentId: 'd1', date: '2026-10-27' }),
-    ];
-    expect(dpsLedger(started27th, txs).nextDueDate).toBe('2026-11-27');
-  });
-
-  it('dpsLedger next due date clamps to the last day of a short month', () => {
-    // Started on the 31st → February has no 31st, so it lands on the
-    // 28th rather than rolling into March.
-    const started31st: Investment = { ...inv, startDate: '2026-12-31' };
-    const txs: Transaction[] = [
-      tx({ type: 'expense', amount: 5000, linkedInvestmentId: 'd1', date: '2026-12-31' }),
-    ];
-    expect(dpsLedger(started31st, txs).nextDueDate).toBe('2027-01-31');
-  });
-
-  it('dpsLedger with no deposits reports nothing paid and the start date', () => {
-    const ledger = dpsLedger(inv, []);
-    expect(ledger.installmentsPaid).toBe(0);
-    expect(ledger.contributed).toBe(0);
-    expect(ledger.lastDeposit).toBeNull();
-    expect(ledger.nextDueDate).toBe(inv.startDate);
-  });
-
 
   it('dpsCurrentValue compounds each contribution to today', () => {
     // Two contributions: 5000 paid 6 months ago, 5000 paid 3 months ago.

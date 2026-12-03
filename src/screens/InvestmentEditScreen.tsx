@@ -26,7 +26,7 @@ import { useStore } from '../domain/store';
 import * as investments from '../domain/investments';
 import * as accounts from '../domain/accounts';
 import { Button } from '../components/Button';
-import { Field, Input, Select } from '../components/Field';
+import { Field, Input, Select, DateInput } from '../components/Field';
 import { isPositiveMoney, POSITIVE_MONEY_ERROR } from '../lib/validation';
 import { fmtBDT, fmtDate } from '../lib/format';
 import { formatDuration } from '../domain/duration';
@@ -412,7 +412,7 @@ export function InvestmentEditScreen() {
                 </div>
                 <div>
                   <Field label="Start date" hideLabel>
-                    <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                    <DateInput type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
                   </Field>
                 </div>
               </div>

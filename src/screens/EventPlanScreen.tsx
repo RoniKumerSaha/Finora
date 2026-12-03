@@ -22,12 +22,12 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useStore } from '../domain/store';
 import * as plans from '../domain/plans';
-import { fmtBDT, fmtDateShort, clampNonNegative } from '../lib/format';
+import { fmtBDT, fmtDateShort } from '../lib/format';
 import { daysBetween, today } from '../domain/math';
+import { eventToneStyle, eventKindLabel } from '../lib/eventTone';
 import { Button } from '../components/Button';
-import { Field, Input } from '../components/Field';
+import { Field, Input, DateInput } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
-import { EmojiPicker } from '../components/planner/EmojiPicker';
 
 export function EventPlanScreen() {
   const state = useStore(s => s.state);
@@ -36,19 +36,15 @@ export function EventPlanScreen() {
   const showBanner = useStore(s => s.showBanner);
   const events = plans.listEventPlans(state);
   const [creating, setCreating] = useState(false);
-  const [emoji, setEmoji] = useState('🏖️');
   const [name, setName] = useState('');
   const [date, setDate] = useState('');
-  const [unallocated, setUnallocated] = useState('');
   const navigate = useNavigate();
   const { confirm, dialog } = useConfirm();
 
   function startCreate() {
     setCreating(true);
-    setEmoji('🏖️');
     setName('');
     setDate('');
-    setUnallocated('');
   }
 
   function onCreate(e: React.FormEvent) {
@@ -63,9 +59,15 @@ export function EventPlanScreen() {
     }
     const id = addEventPlan({
       name: name.trim(),
-      emoji,
+      // No emoji — the picker is gone from the form. The occasion
+      // is read from the NAME, and the plan keeps the empty emoji
+      // so nothing invents one for it.
+      emoji: '',
       eventDate: date,
-      unallocatedBudget: clampNonNegative(unallocated),
+      // No unallocated budget — the event's money is its
+      // categories' money, and a total with nothing under it was
+      // a third number competing with the two the ticket shows.
+      unallocatedBudget: 0,
     });
     setCreating(false);
     navigate(`/plan/event/${id}`);
@@ -122,29 +124,35 @@ export function EventPlanScreen() {
             <span className="event-form__serial">Finora</span>
           </div>
           <div className="flex flex-col gap-5">
-            <div className="flex items-center gap-3">
-              <EmojiPicker value={emoji} onChange={setEmoji} />
-              <div className="flex-1 min-w-0">
-                <Field label="Event name">
-                  <Input value={name} onChange={e => setName(e.target.value)} placeholder="Cox's Bazar trip, Wedding, Eid…" autoFocus />
-                </Field>
-              </div>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Event date">
-                <Input type="date" value={date} onChange={e => setDate(e.target.value)} />
-              </Field>
-              <Field label="Unallocated (optional)">
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  value={unallocated}
-                  onChange={e => setUnallocated(e.target.value)}
-                  placeholder="80000"
-                />
-              </Field>
-            </div>
+            {/* The NAME, and nothing else.
+
+                The emoji picker used to sit here, and it was a
+                second, louder way of saying the same thing the name
+                already says — "this is a wedding" — in a form the
+                user had to open a panel to answer. The stamp on the
+                card reads the NAME and works out the occasion for
+                itself, so the picker only ever got in the way. */}
+            <Field label="Event name">
+              <Input value={name} onChange={e => setName(e.target.value)} placeholder="Cox's Bazar trip, Wedding, Eid…" autoFocus />
+            </Field>
+            {/* The date, and nothing else.
+
+                The "Unallocated" field used to sit beside it, but the
+                event's money is its CATEGORIES' money — the total is
+                the sum of what the user has budgeted per line. An
+                unallocated figure on the create form was a third
+                number competing with the two the ticket already
+                shows (total, still to pay) and, before any category
+                existed, it was the only number there was: a total
+                with nothing under it.
+
+                The plan still accepts one (the field survives on the
+                detail screen for an event that wants a buffer), so
+                removing it here loses nothing — it just stops
+                asking a question the user cannot yet answer. */}
+            <Field label="Event date">
+              <DateInput type="date" value={date} onChange={e => setDate(e.target.value)} />
+            </Field>
             <div className="flex gap-2">
               <Button variant="outlined-primary" type="submit">Create event</Button>
               <Button variant="outlined-ghost" onClick={() => setCreating(false)}>Cancel</Button>
@@ -208,6 +216,11 @@ function EventPlanCard({
   const ledger = plans.summariseEventLedger(ev);
   const days = daysBetween(todayISO, ev.eventDate);
 
+  // The stamp's word — what KIND of occasion this is. Null for a
+  // plain event: a stamp is a category, and a generic occasion has
+  // no category to state.
+  const kindLabel = eventKindLabel(ev.emoji, ev.name);
+
   const countClass = [
     'event-card__countn',
     days > 0 && days <= 7 ? 'event-card__countn--soon' : days < 0 ? 'event-card__countn--past' : '',
@@ -225,7 +238,7 @@ function EventPlanCard({
   ].join(' ');
 
   return (
-    <div className="event-card">
+    <div className="event-card" style={eventToneStyle(ev.emoji, ev.name)}>
       {/* The perforated edge down the card's left. */}
       <span aria-hidden className="event-card__perf" />
 
@@ -234,23 +247,53 @@ function EventPlanCard({
         <div className="event-card__head">
           <div className="event-card__top">
             <div className="min-w-0">
-              <div className="event-card__ident">
-                <span aria-hidden className="event-card__emoji">{ev.emoji || '📅'}</span>
-                <span className="event-card__name">{ev.name}</span>
-              </div>
+              {/* The TITLE, alone.
+
+                  The emoji used to sit in front of the name. It was
+                  a second, louder way of saying the same thing the
+                  title already says — and it crowded the left edge,
+                  pushing the title into the middle of the card where
+                  it has to compete with the date and the countdown
+                  for attention. So the title stands on its own, and
+                  the emoji's job — saying what KIND of occasion this
+                  is — is done by the stamp. */}
+              <div className="event-card__name">{ev.name}</div>
               <div className="event-card__when">
                 <b>{fmtDateShort(ev.eventDate)}</b> <span>{ev.eventDate.slice(0, 4)}</span>
               </div>
             </div>
-            <div className="shrink-0">
+
+            {/* The corner: the DELETE cross on top, the STAMP under
+                it.
+
+                The stamp used to sit ABOVE the title, on its own
+                line, where it read as a button floating over the
+                card and pushed the title down. In the corner it is
+                what a stamp on a form actually is — the mark at the
+                top edge — and it leaves the title the whole left
+                side of the card to itself.
+
+                It sits UNDER the delete cross so the two marks stack
+                in one column at the card's edge, and the cross —
+                the only thing on the card you can act on — is the
+                one you reach for first.
+
+                A plain occasion gets NO stamp. There is nothing for
+                it to say, and a box with no word in it is worse than
+                no box. */}
+            <div className="event-card__corner">
               <button
                 type="button"
                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(ev.id); }}
-                className="t-11 text-muted hover:text-danger transition px-2 py-1 rounded-btn hover:bg-surface-2"
+                className="event-card__del"
                 aria-label={`Delete ${ev.name}`}
+                title={`Delete ${ev.name}`}
               >
-                Delete
+                <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
+                  <path d="M3 3 L11 11 M11 3 L3 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                </svg>
               </button>
+              {kindLabel && <span className="event-card__stamp">{kindLabel}</span>}
             </div>
           </div>
 

@@ -56,29 +56,78 @@ export interface Transaction {
   note?: string;
 }
 
-/** A single contribution entry on a savings goal. Plan-only — does NOT
- *  create a transaction. Users track their real money in accounts; the
- *  goal is a scratchpad for "how much of the target have I set aside
- *  so far?". */
-export interface GoalContribution {
+/**
+ * One step in a goal's checklist.
+ *
+ * A goal is a DOCUMENT, and a document is made of statements you
+ * tick off. The step is the statement. It may carry its own date and
+ * a note under it, but neither is required — most steps are just
+ * "do this thing".
+ */
+export interface GoalStep {
   id: string;
-  amount: number;
-  date: ISODate;
+  /** The statement. What the step IS. */
+  label: string;
+  /** Whether the user has ticked it. */
+  done: boolean;
+  /**
+   * Optional — what this step costs, if it costs anything.
+   *
+   * A step is a statement, not a transaction, so this is a NOTE on
+   * the statement: the money itself still lives in accounts and
+   * transactions. The goal's figure is the SUM of these, so the
+   * sheet carries one number and never a second ledger.
+   */
+  amount?: number;
+  /** Optional — the step's own deadline, if it has one. */
+  dueDate?: ISODate;
+  /** Optional — a note under the statement. */
   note?: string;
+  createdAt: ISODate;
+  /** When it was ticked. */
+  doneAt?: ISODate;
 }
 
+/**
+ * A goal, read as a DOCUMENT rather than a financial instrument.
+ *
+ * The content is `steps` — a checklist — and that is all. A goal
+ * carries no figure of its own, no amount saved and no contributions:
+ * money is tracked in accounts and transactions, and a goal that also
+ * kept a running total would be a second, contradictory ledger.
+ *
+ * A step may carry an `amount` — what that one step costs. The
+ * goal's figure is the SUM of its steps' amounts, so the sheet shows
+ * one number and it is derived, never stored twice.
+ *
+ * The legacy money fields (`target` / `saved` / `contributions`) are
+ * dropped rather than kept as annotations. An old goal that carried
+ * them still migrates cleanly — the migration turns the old figure
+ * into a step, so nothing is silently lost.
+ *
+ * `closedAt` is the escape hatch for a goal with NO steps. A checklist
+ * can only be closed by ticking every box, so a goal written as a
+ * single sentence ("Renew my passport") would have nothing to tick.
+ * `closedAt` records that the user closed the sheet by hand.
+ */
 export interface Goal {
   id: string;
   name: string;
-  target: number;
-  /** What the user has set aside toward this goal — sum of
-   *  `contributions[].amount`, but stored (not derived) so reads are
-   *  O(1). Recomputed on every load by `recomputeGoalSaved`. */
-  saved: number;
-  /** Individual contribution entries. Plan-only — never touches the
-   *  ledger. */
-  contributions: GoalContribution[];
-  targetDate: ISODate;
+  /** The document's body. Optional — a goal can be a title and a list. */
+  notes?: string;
+  /** The checklist. The document's body. */
+  steps: GoalStep[];
+  /**
+   * When the user closed the sheet by hand, without ticking every
+   * step. Optional — absent while the sheet is open.
+   *
+   * This is what makes a goal with no steps closable at all: without
+   * it, `isGoalClosed` would need `total > 0` and a step-less goal
+   * could never be finished.
+   */
+  closedAt?: ISODate;
+  /** The sheet's due date. Optional. */
+  targetDate?: ISODate;
   createdAt: ISODate;
 }
 

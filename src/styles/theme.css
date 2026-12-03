@@ -264,12 +264,23 @@
   --tracking-wide: 0.07em;
   --tracking-tight: -0.02em;
 
-  /* Radii — refined for a more premium feel: 12/10/10/999.
+  /* Radii — 12/8/10/999.
      Cards pull in slightly (r-card 12) so dense lists don't feel
-     "leathery", inputs share their radius with buttons (10) so forms
-     feel of-a-piece, pills remain fully rounded. */
+     "leathery", inputs keep their own softer radius (10) so a field
+     still reads as a field, pills remain fully rounded.
+
+     2026-12-03: buttons drop to 8. The reference the user picked —
+     the goal sheet's outlined "Mark done" — is a soft-cornered plate,
+     and 6 was tried first and rejected: it made the button read as a
+     cut-out in the paper rather than a control laid on it. But the
+     same request asked for the radius to come DOWN across the app,
+     and once every button became an outlined plate (a hairline rule
+     around a rectangle), the old 10px corner started to look soft
+     against the sharper 4px rule of the stamp badges and the square
+     corners of the documents' own furniture. 8 is the compromise: a
+     visible reduction that still reads as a plate and not a chip. */
   --radius-card: 12px;
-  --radius-btn: 10px;
+  --radius-btn: 8px;
   --radius-input: 10px;
   --radius-pill: 999px;
 
@@ -390,6 +401,29 @@
   --success-title:#5DBC83;
   --success-on:   #0F1419;
   --success-callout-bg: #1A2620;
+
+  /* ---- OCCASION TONES (2026-12-03) ------------------------------
+     The Event Planner washes each card and ticket in the colour of
+     the event itself — rose for the wedding, sky for the trip, amber
+     for the birthday. The tone enters the card as INK, not as a fill:
+     a ~13% wash on the paper, a ~34% hairline on the edge, a ~20%
+     tint on the internal rules, and the tone itself carrying the
+     accent figures.
+
+     These are deliberately low-saturation. A saturated fill on every
+     card turns the grid into a sweetbox and the money figures lose
+     their contrast — at 13% the figures still clear 4.5:1 on the
+     washed paper.
+
+     They sit apart from the semantic tokens above on purpose: --info
+     and --danger mean something in this app, while a tone means only
+     "this event is a wedding". */
+  --tone-rose:   #E0748A;   /* the union — wedding, rings, flowers */
+  --tone-sky:    #4C9BE8;   /* the journey — travel, sea, sky */
+  --tone-amber:  #E0A03C;   /* the celebration — birthday, party, cake */
+  --tone-violet: #A085E8;   /* the season — Eid, puja, lamps, night */
+  --tone-jade:   #4FB98C;   /* the plain occasion — money, growth, default */
+
   --border:       #27302C;
   --border-2:     #1E2623;
   /* Card-internal vertical divider (e.g. left/right split on

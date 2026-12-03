@@ -306,8 +306,7 @@ export function Shell({ children }: { children: ReactNode }) {
           {!hideAddTx && (
             <NavLink
               to="/transactions/new"
-              className="inline-flex items-center justify-center gap-2 text-primary-on px-4 py-2.5 rounded-btn font-bold t-13 hover:opacity-95 active:translate-y-px transition"
-              style={{ background: 'var(--primary)' }}
+              className="btn-plate btn-plate--primary"
             >
               <span className="t-13 leading-none">+</span>
               <span>Add transaction</span>

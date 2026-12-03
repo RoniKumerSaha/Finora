@@ -22,7 +22,7 @@ import { useStore } from '../domain/store';
 import * as debts from '../domain/debts';
 import * as transactions from '../domain/transactions';
 import { Button } from '../components/Button';
-import { Select } from '../components/Field';
+import { Select, DateInput } from '../components/Field';
 import { DurationField } from '../components/DurationField';
 import {
   Blank,
@@ -342,7 +342,7 @@ export function DebtAddScreen() {
             disagree, and a loan with a start date after its end date
             was not even rejected. */}
         <Blank label="Started on" empty={!startDate}>
-          <input
+          <DateInput
             type="date"
             value={startDate}
             onChange={e => setStartDate(e.target.value)}
@@ -352,7 +352,7 @@ export function DebtAddScreen() {
 
         {!isLoan && (
           <Blank label="Due on" empty={!dueDate}>
-            <input
+            <DateInput
               type="date"
               value={dueDate}
               onChange={e => setDueDate(e.target.value)}

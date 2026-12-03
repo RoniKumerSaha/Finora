@@ -27,7 +27,7 @@ import { useStore } from '../domain/store';
 import { loanAmortization, summariseLoanPlan } from '../domain/loanPlans';
 import { Button } from '../components/Button';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Field, Input } from '../components/Field';
+import { Field, Input, DateInput } from '../components/Field';
 import { DurationField } from '../components/DurationField';
 import { SaveResetBar } from '../components/planner/SaveResetBar';
 import { TermSpan } from '../components/TermSpan';
@@ -398,7 +398,7 @@ export function LoanCalculatorDetailScreen() {
                 }}
               />
               <Field label="First payment date">
-                <Input
+                <DateInput
                   type="date"
                   value={plan.startDate}
                   onChange={e => updateLoanPlan(plan.id, { startDate: e.target.value })}

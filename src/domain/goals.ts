@@ -1,24 +1,21 @@
 /**
- * goals.ts — pure CRUD for savings goals.
+ * goals.ts — pure CRUD for goal documents.
  *
- * Goals are a *plan-only* scratchpad. Adding a contribution does NOT
- * create a transaction, does NOT touch any account balance, and does
- * NOT appear in the user's transaction history. The real money lives
- * in accounts; the goal is the user's mental note of "how much of my
- * target have I set aside so far?".
+ * 2026-12-03 redesign: a goal is no longer a financial instrument.
+ * It is a DOCUMENT — a title, an optional body, and a checklist of
+ * steps you tick off. That is the whole thing.
  *
- * `saved` is the running total of `contributions[].amount` — stored
- * (not derived on every read) so progress is O(1). `recomputeGoalSaved`
- * re-derives it from the contributions array; called on every load via
- * the store's recompute pipeline so the two never drift.
+ * So the content is `steps`, and progress is measured in steps
+ * closed. There is NO figure, no amount saved and no contributions:
+ * money lives in accounts and transactions, and a goal that kept a
+ * second running total would be a second, contradictory ledger.
  *
- * Migration: when a goal is loaded from an older blob that pre-dates
- * the contributions array, the existing `saved` value is preserved as
- * a single contribution with no date / note, so the user sees what they
- * had before. The next `recomputeGoalSaved` will then re-derive the
- * saved total from the contributions array.
+ * Migration: when an old goal — which was a savings target with an
+ * amount saved — is loaded, its figure becomes a step on the sheet,
+ * so nothing the user wrote is silently lost. See
+ * `migrateGoalsToDocuments`.
  */
-import type { Goal, GoalContribution, State } from './types';
+import type { Goal, GoalStep, State } from './types';
 import { uid } from './ids';
 
 export class GoalError extends Error {}
@@ -31,50 +28,191 @@ export function get(state: State, id: string): Goal | undefined {
   return state.goals.find(g => g.id === id);
 }
 
+/* ---------- the checklist ---------- */
+
+/** How many steps the user has ticked, and how many there are. */
+export function stepCounts(goal: Goal): { done: number; total: number } {
+  const steps = goal?.steps ?? [];
+  return {
+    done: steps.filter(s => s.done).length,
+    total: steps.length,
+  };
+}
+
+/**
+ * True when the goal is CLOSED.
+ *
+ * Two ways to close a sheet:
+ *
+ *   1. Tick every step. The checklist is the primary content, so
+ *      finishing it IS finishing the goal.
+ *
+ *   2. Close it by hand. A goal written as one sentence ("Renew my
+ *      passport") has nothing to tick, and a goal where the user
+ *      changed their mind should be closable too. `closedAt` records
+ *      that the user did it deliberately.
+ *
+ * A goal with no steps and no `closedAt` is NOT closed — there is
+ * nothing to have finished, so the sheet stays open.
+ */
+export function isGoalClosed(goal: Goal): boolean {
+  const { done, total } = stepCounts(goal);
+  if (total > 0 && done === total) return true;
+  return !!goal.closedAt;
+}
+
+/**
+ * Close a goal by hand — the escape hatch for a goal with no steps.
+ *
+ * Sets `closedAt` to today. Idempotent: closing an already-closed
+ * goal leaves the original date alone, so the sheet keeps the day it
+ * was actually finished.
+ */
+export function closeGoal(state: State, goalId: string): State {
+  const goal = get(state, goalId);
+  if (!goal) throw new GoalError(`Goal not found: ${goalId}`);
+  if (goal.closedAt) return state;
+  const updated: Goal = { ...goal, closedAt: new Date().toISOString().slice(0, 10) };
+  return { ...state, goals: state.goals.map(g => g.id === goalId ? updated : g) };
+}
+
+/**
+ * Re-open a closed goal — clear the `closedAt` mark.
+ *
+ * Only meaningful for a goal closed by hand; a goal closed by
+ * ticking every step is re-opened by unticking one.
+ */
+export function reopenGoal(state: State, goalId: string): State {
+  const goal = get(state, goalId);
+  if (!goal) throw new GoalError(`Goal not found: ${goalId}`);
+  if (!goal.closedAt) return state;
+  const updated: Goal = { ...goal, closedAt: undefined };
+  return { ...state, goals: state.goals.map(g => g.id === goalId ? updated : g) };
+}
+
+export interface AddStepInput {
+  label: string;
+  /** Optional — what this step costs. */
+  amount?: number;
+  dueDate?: string;
+  note?: string;
+}
+
+/**
+ * The goal's FIGURE — the sum of its steps' amounts.
+ *
+ * A goal stores no figure of its own. The number on the title block
+ * is derived from the schedule, so it can never drift out of step
+ * with the steps it was drawn from. A step with no amount counts as
+ * zero; a goal with no amounts has no figure at all.
+ */
+export function goalFigure(goal: Goal): number {
+  return (goal?.steps ?? []).reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+}
+
+/** Append a step to a goal's checklist. */
+export function addStep(state: State, goalId: string, input: AddStepInput): State {
+  const goal = get(state, goalId);
+  if (!goal) throw new GoalError(`Goal not found: ${goalId}`);
+  if (!input.label.trim()) throw new GoalError('Step needs a statement.');
+  const step: GoalStep = {
+    id: uid(),
+    label: input.label.trim(),
+    done: false,
+    amount: input.amount != null && Number(input.amount) > 0 ? Number(input.amount) : undefined,
+    dueDate: input.dueDate || undefined,
+    note: input.note?.trim() || undefined,
+    createdAt: new Date().toISOString().slice(0, 10),
+  };
+  const updated: Goal = { ...goal, steps: [...(goal.steps ?? []), step] };
+  return { ...state, goals: state.goals.map(g => g.id === goalId ? updated : g) };
+}
+
+/** Tick or untick a step. `doneAt` is stamped when it is ticked. */
+export function toggleStep(state: State, goalId: string, stepId: string): State {
+  const goal = get(state, goalId);
+  if (!goal) throw new GoalError(`Goal not found: ${goalId}`);
+  const steps = goal.steps ?? [];
+  if (!steps.some(s => s.id === stepId)) return state;
+  const now = new Date().toISOString().slice(0, 10);
+  const updated: Goal = {
+    ...goal,
+    steps: steps.map(s =>
+      s.id === stepId
+        ? { ...s, done: !s.done, doneAt: !s.done ? now : undefined }
+        : s
+    ),
+  };
+  return { ...state, goals: state.goals.map(g => g.id === goalId ? updated : g) };
+}
+
+/** Remove a step from the checklist. */
+export function removeStep(state: State, goalId: string, stepId: string): State {
+  const goal = get(state, goalId);
+  if (!goal) throw new GoalError(`Goal not found: ${goalId}`);
+  const updated: Goal = {
+    ...goal,
+    steps: (goal.steps ?? []).filter(s => s.id !== stepId),
+  };
+  return { ...state, goals: state.goals.map(g => g.id === goalId ? updated : g) };
+}
+
+/* ---------- the document ---------- */
+
 export interface AddGoalInput {
   name: string;
-  target: number;
-  /** How much the user has already set aside before creating this goal.
-   *  Required — the user must think about it before saving. Becomes
-   *  the first contribution. */
-  saved: number;
-  targetDate: string;
+  /** The document's body. Optional. */
+  notes?: string;
+  /** The checklist. Optional — a sheet can be written as you go. */
+  steps?: Array<{ label: string; amount?: number; dueDate?: string; note?: string }>;
+  /** Optional — the sheet's due date. */
+  targetDate?: string;
 }
 
 export function add(state: State, input: AddGoalInput): State {
   if (!input.name.trim()) throw new GoalError('Goal name is required.');
-  if (!(Number(input.target) > 0)) throw new GoalError('Goal target must be positive.');
-  if (!(Number(input.saved) >= 0)) throw new GoalError('Saved cannot be negative.');
-  const saved = Number(input.saved);
-  const startContribution: GoalContribution | null = saved > 0
-    ? { id: uid(), amount: saved, date: new Date().toISOString().slice(0, 10), note: 'Starting balance' }
-    : null;
+  const todayISO = new Date().toISOString().slice(0, 10);
+
+  const steps: GoalStep[] = (input.steps ?? [])
+    .filter(s => s.label.trim())
+    .map(s => ({
+      id: uid(),
+      label: s.label.trim(),
+      done: false,
+      amount: s.amount != null && Number(s.amount) > 0 ? Number(s.amount) : undefined,
+      dueDate: s.dueDate || undefined,
+      note: s.note?.trim() || undefined,
+      createdAt: todayISO,
+    }));
+
   const goal: Goal = {
     id: uid(),
     name: input.name.trim(),
-    target: Number(input.target),
-    saved,
-    contributions: startContribution ? [startContribution] : [],
-    targetDate: input.targetDate,
-    createdAt: new Date().toISOString().slice(0, 10),
+    notes: input.notes?.trim() || undefined,
+    steps,
+    targetDate: input.targetDate || undefined,
+    createdAt: todayISO,
   };
   return { ...state, goals: [...state.goals, goal] };
 }
 
-export function update(state: State, id: string, patch: Partial<AddGoalInput>): State {
+/**
+ * Update a goal's document fields.
+ *
+ * Only the document's own fields are editable here — name, body and
+ * due date. The CHECKLIST is edited through the step operations
+ * above, so a step can never be half-edited.
+ */
+export function update(
+  state: State,
+  id: string,
+  patch: Partial<Pick<Goal, 'name' | 'notes' | 'targetDate'>>
+): State {
   return {
     ...state,
     goals: state.goals.map(g => {
       if (g.id !== id) return g;
-      const next: Goal = { ...g, ...patch };
-      // If the user changed `saved` directly (e.g. edit form), adjust
-      // the contributions array so the two stay in sync. We don't try
-      // to be clever about it — if the new saved is bigger than the
-      // sum of existing contributions, the difference is dropped (the
-      // user's edit was the source of truth). If smaller, we leave
-      // the contributions array alone but update `saved` to reflect
-      // the edit. The next `recomputeGoalSaved` will reconcile.
-      return next;
+      return { ...g, ...patch };
     }),
   };
 }
@@ -83,87 +221,62 @@ export function remove(state: State, id: string): State {
   return { ...state, goals: state.goals.filter(g => g.id !== id) };
 }
 
-export interface ContributeInput {
-  amount: number;
-  date: string;            // "YYYY-MM-DD"
-  note?: string;
-}
+/* ---------- migrations ---------- */
 
 /**
- * Add a plan-only contribution to a goal. Does NOT create a
- * transaction. Does NOT touch any account. The contribution is the
- * user's mental note of "I've set aside ৳X toward this goal today".
+ * Migration helper: the DOCUMENT migration.
  *
- * Throws GoalError if the goal is missing or the amount is non-positive.
+ * A goal used to be a financial instrument — a target, a saved
+ * amount and a date. It is now a document with a checklist, and it
+ * carries no money of its own. This migration moves every old goal
+ * onto the new shape without losing anything the user wrote:
+ *
+ *   - `steps` is back-filled with one statement per goal, written
+ *     from the old target and date, so a migrated goal still has
+ *     something on its sheet. The statement is UNTICKED — the old
+ *     goal's progress was money, and that cannot honestly be
+ *     translated into "how many of your steps are done".
+ *   - the old figure becomes that step's AMOUNT. The sheet's figure
+ *     is the sum of its steps' amounts, so the number survives in
+ *     the one place it now lives, and the title block still shows
+ *     it.
+ *   - the running total and the contribution entries go. A second
+ *     ledger would contradict the accounts.
  */
-export function addContribution(state: State, goalId: string, input: ContributeInput): State {
-  const goal = get(state, goalId);
-  if (!goal) throw new GoalError(`Goal not found: ${goalId}`);
-  if (!(Number(input.amount) > 0)) throw new GoalError('Contribution must be positive.');
-  const contribution: GoalContribution = {
-    id: uid(),
-    amount: Number(input.amount),
-    date: input.date,
-    note: input.note?.trim() || undefined,
-  };
-  const updated: Goal = {
-    ...goal,
-    contributions: [...goal.contributions, contribution],
-    saved: (Number(goal.saved) || 0) + contribution.amount,
-  };
-  return {
-    ...state,
-    goals: state.goals.map(g => g.id === goalId ? updated : g),
-  };
-}
-
-/** Remove a contribution by id. Adjusts `saved` accordingly. */
-export function removeContribution(state: State, goalId: string, contributionId: string): State {
-  const goal = get(state, goalId);
-  if (!goal) throw new GoalError(`Goal not found: ${goalId}`);
-  const contribution = goal.contributions.find(c => c.id === contributionId);
-  if (!contribution) return state;
-  const updated: Goal = {
-    ...goal,
-    contributions: goal.contributions.filter(c => c.id !== contributionId),
-    saved: Math.max(0, (Number(goal.saved) || 0) - contribution.amount),
-  };
-  return {
-    ...state,
-    goals: state.goals.map(g => g.id === goalId ? updated : g),
-  };
-}
-
-/**
- * Recompute `saved` from the contributions array for every goal. Called
- * on every load via the recompute pipeline so the stored total never
- * drifts from the line items. Idempotent.
- */
-export function recomputeGoalSaved(state: State): State {
-  return {
-    ...state,
-    goals: state.goals.map(g => ({
-      ...g,
-      saved: g.contributions.reduce((sum, c) => sum + (Number(c.amount) || 0), 0),
-    })),
-  };
-}
-
-/**
- * Migration helper: ensure every goal has a `contributions` array.
- * Old blobs (pre-contributions) don't have one. We seed it from the
- * legacy `saved` field so the user's existing progress is preserved
- * visually. The next `recomputeGoalSaved` reconciles the total.
- */
-export function migrateGoalsAddContributions(state: State): State {
+export function migrateGoalsToDocuments(state: State): State {
   let changed = false;
   const goals = state.goals.map(g => {
-    if (Array.isArray(g.contributions)) return g;
+    if (Array.isArray(g.steps)) return g;
     changed = true;
-    const seed: GoalContribution[] = g.saved > 0
-      ? [{ id: uid(), amount: g.saved, date: g.createdAt, note: 'Imported starting balance' }]
-      : [];
-    return { ...g, contributions: seed };
+
+    const seed: GoalStep[] = [];
+    const legacy = g as Goal & { target?: number; saved?: number; contributions?: unknown[] };
+    const target = Number(legacy.target) || 0;
+    if (target > 0) {
+      seed.push({
+        id: uid(),
+        label: `Save ${target.toLocaleString('en-IN')} for ${g.name}`,
+        done: false,
+        amount: target,
+        dueDate: g.targetDate,
+        note: 'Carried over from your old savings goal.',
+        createdAt: g.createdAt,
+      });
+    }
+
+    // Strip the money fields the document no longer carries.
+    const {
+      target: _target,
+      saved: _saved,
+      contributions: _contributions,
+      ...rest
+    } = legacy;
+
+    return {
+      ...rest,
+      steps: seed,
+      notes: g.notes,
+    };
   });
   if (!changed) return state;
   return { ...state, goals };

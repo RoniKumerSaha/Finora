@@ -29,8 +29,7 @@ export function OnboardingScreen() {
       <button
         type="button"
         onClick={() => { complete(); navigate('/home'); }}
-        className="self-start inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-btn font-bold t-13 text-primary-on hover:opacity-95 active:translate-y-px transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-        style={{ background: 'var(--primary)' }}
+        className="btn-plate btn-plate--primary self-start"
       >
         Get started
         <span aria-hidden>{'\u2192'}</span>

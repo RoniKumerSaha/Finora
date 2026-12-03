@@ -14,21 +14,34 @@
  * before the screen unmounts.
  *
  * 2026-09-01 polish: introduced an outlined family (outlined-primary /
- * outlined-danger / outlined-ghost). These render as thin outlined
- * pills with a transparent background, matching the SaveResetBar
- * toolbar shape used by the Investment Planner and Loan Calculator
- * detail screens. Use these for "Save" / "Delete" / "Cancel" actions
- * on form pages so the same visual language carries through the whole
- * app. Filled variants stay for hero CTAs and confirm dialogs.
+ * outlined-danger / outlined-ghost), matching the SaveResetBar toolbar
+ * shape used by the Investment Planner and Loan Calculator detail
+ * screens.
  *
- * Variants:
- *   - primary:          filled bg-primary, ink-on color
- *   - secondary:        surface bg, surface-2 hover, border
- *   - danger:           danger bg, white text
- *   - ghost:            transparent bg, hover surface-2
- *   - outlined-primary: outlined pill, primary border + text (Save)
- *   - outlined-danger:  outlined pill, danger border + text (Delete)
- *   - outlined-ghost:   outlined pill, border + muted text (Cancel)
+ * 2026-12-03: EVERY button is now outlined. The user picked the goal
+ * sheet's outlined "Mark done" as the app-wide reference — a
+ * transparent plate with a coloured border and coloured text — and
+ * asked for every button in the app to read like that. The `outlined-*`
+ * variants are kept in the type so call sites don't change, but they
+ * now render exactly like the rest.
+ *
+ * WHY. The app's surfaces are DOCUMENTS: sheets, slips, tickets,
+ * blueprints, ledgers. A solid-filled button sat ON the paper as a
+ * different kind of object — a sticker on a page. An outlined button
+ * is a MARK ON THE PAGE: the same ink, the same plane, a bounded
+ * region of it. And the weight of a command now comes from its
+ * COLOUR rather than from whether it happens to be filled, so a
+ * primary action and a danger action read as different ink rather
+ * than as different objects.
+ *
+ * Variants (all outlined now):
+ *   - primary:          primary border + primary text
+ *   - secondary:        border + muted text
+ *   - danger:           danger border + danger text
+ *   - ghost:            quiet primary border + primary text
+ *   - outlined-primary: same as primary (kept for call sites)
+ *   - outlined-danger:  same as danger  (kept for call sites)
+ *   - outlined-ghost:   same as secondary (kept for call sites)
  *   - icon:             36×36 square with surface bg + border (IconButton)
  */
 import { forwardRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
@@ -60,6 +73,29 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /**
+ * The tone of each variant — the colour of the label, the colour of
+ * the border, the soft tint the plate fills with on hover, and the
+ * colour of the focus ring.
+ *
+ * `outlined-*` variants deliberately point at the same tone as their
+ * plain cousins: they are kept in the type so call sites don't
+ * churn, but they now render exactly like the rest.
+ */
+const TONES: Record<string, { color: string; border: string; hover: string; ring: string }> = {
+  primary:           { color: 'var(--primary)', border: 'var(--primary)', hover: 'var(--primary-soft)', ring: 'var(--primary)' },
+  'outlined-primary': { color: 'var(--primary)', border: 'var(--primary)', hover: 'var(--primary-soft)', ring: 'var(--primary)' },
+  danger:            { color: 'var(--danger)',  border: 'var(--danger)',  hover: 'var(--danger-soft)',  ring: 'var(--danger)' },
+  'outlined-danger': { color: 'var(--danger)',  border: 'var(--danger)',  hover: 'var(--danger-soft)',  ring: 'var(--danger)' },
+  secondary:         { color: 'var(--muted)',    border: 'var(--border)',   hover: 'var(--surface-2)',    ring: 'var(--primary)' },
+  'outlined-ghost':  { color: 'var(--muted)',    border: 'var(--border)',   hover: 'var(--surface-2)',    ring: 'var(--primary)' },
+  // Ghost is the quiet one: a hairline in the muted tone rather than
+  // a coloured one, so it reads as a footnote rather than a
+  // command — but it still has a rule, because a rule is what makes
+  // it read as a control at all.
+  ghost:             { color: 'var(--muted)',    border: 'var(--border-2)', hover: 'var(--surface-2)',    ring: 'var(--primary)' },
+};
+
+/**
  * Button — ref is forwarded so parents can imperatively focus the
  * underlying <button> (e.g. ConfirmDialog autofocusing Cancel).
  * 2026-08-31 component-consistency: confirmed.
@@ -76,80 +112,40 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   },
   ref,
 ) {
-  const isOutlined = variant.startsWith('outlined-');
   const base =
     'relative overflow-visible inline-flex items-center justify-center gap-2 rounded-btn font-bold tracking-tight ' +
     'transition disabled:opacity-50 disabled:cursor-not-allowed ' +
     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-0 ' +
     'active:translate-y-px';
   const sizeCls = size === 'sm'
-    ? (isOutlined ? 'px-2.5 py-1.5 t-13' : 'px-3 py-1.5 t-13')
-    : (isOutlined ? 'px-2.5 py-1.5 t-12' : 'px-[18px] py-2.5 t-13');
+    ? 'px-3 py-1.5 t-13'
+    : 'px-[18px] py-2.5 t-13';
 
-  // Filled variants. Outlined ones branch below.
-  let variantClass: string;
-  switch (variant) {
-    case 'primary':
-      variantClass = 'bg-primary text-primary-on hover:opacity-95 focus-visible:ring-primary/40';
-      break;
-    case 'secondary':
-      variantClass = 'bg-surface text-ink border border-border hover:bg-surface-2 focus-visible:ring-primary/40';
-      break;
-    case 'danger':
-      variantClass = 'bg-danger text-white border border-danger hover:opacity-95 focus-visible:ring-danger/40';
-      break;
-    case 'ghost':
-      variantClass = 'text-muted hover:text-ink hover:bg-surface-2 focus-visible:ring-primary/40';
-      break;
-    case 'outlined-primary':
-      // Hover fills with the soft primary tint so the user sees a
-      // clear colour cue when the cursor lands on the Save button.
-      variantClass = 'bg-transparent border font-semibold hover:bg-[var(--btn-hover-bg)] focus-visible:ring-primary/40 transition-colors';
-      break;
-    case 'outlined-danger':
-      variantClass = 'bg-transparent border font-semibold hover:bg-[var(--btn-hover-bg)] focus-visible:ring-danger/40 transition-colors';
-      break;
-    case 'outlined-ghost':
-      variantClass = 'bg-transparent border font-semibold hover:bg-[var(--btn-hover-bg)] focus-visible:ring-primary/40 transition-colors';
-      break;
-    default:
-      variantClass = 'bg-surface text-ink border border-border hover:bg-surface-2 focus-visible:ring-primary/40';
-  }
+  // EVERY variant is an outlined plate: transparent fill, a coloured
+  // border, and coloured text. The colour is set inline from CSS vars
+  // (see TONES below) so the border and the label can never drift
+  // apart, and the hover fill is the matching soft tint.
+  const tone = TONES[variant] ?? TONES.secondary;
 
-  // Outlined variants: explicit color/border from CSS vars, and a
-  // --btn-hover-bg custom property so the hover fill is a soft tint
-  // of the border colour (the same recipe the rest of the app uses
-  // for "primary-soft" / "danger-soft" surfaces). Reads cleanly
-  // against any background and gives the user a clear hover cue
-  // without the pill feeling filled.
-  let outlinedStyle: CSSProperties | undefined;
-  if (variant === 'outlined-primary') {
-    outlinedStyle = {
-      color: 'var(--primary)',
-      borderColor: 'var(--primary)',
-      // CSS variables used: see src/styles/theme.css — primary-soft
-      // is already 30% opacity, exactly what the hover fill needs.
-      '--btn-hover-bg': 'var(--primary-soft)',
-    } as CSSProperties;
-  } else if (variant === 'outlined-danger') {
-    outlinedStyle = {
-      color: 'var(--danger)',
-      borderColor: 'var(--danger)',
-      '--btn-hover-bg': 'var(--danger-soft)',
-    } as CSSProperties;
-  } else if (variant === 'outlined-ghost') {
-    outlinedStyle = {
-      color: 'var(--muted)',
-      borderColor: 'var(--border)',
-      // Cancel reads as a quiet neutral action — hover with the
-      // muted surface so it doesn't shout.
-      '--btn-hover-bg': 'var(--surface-2)',
-    } as CSSProperties;
-  }
+  const variantClass =
+    'bg-transparent border font-semibold transition-colors ' +
+    'hover:bg-[var(--btn-hover-bg)] focus-visible:ring-[var(--btn-ring)]';
 
-  // Compose the className. Outlined variants get an inline style
-  // (for color/border + hover-bg var) and a non-bold font weight
-  // so the outlined pair feels visually lighter than the filled CTAs.
+  // Explicit color/border from CSS vars, plus a --btn-hover-bg custom
+  // property so the hover fill is a soft tint of the border colour
+  // (the same recipe the rest of the app uses for "primary-soft" /
+  // "danger-soft" surfaces). Reads cleanly against any background and
+  // gives a clear hover cue without the plate ever feeling filled.
+  const outlinedStyle: CSSProperties = {
+    color: tone.color,
+    borderColor: tone.border,
+    '--btn-hover-bg': tone.hover,
+    '--btn-ring': tone.ring,
+  } as CSSProperties;
+
+  // Compose the className. Every variant carries the same inline
+  // style — colour, border colour, hover fill and focus ring — so
+  // a button's tone can never drift from its own label.
   const composed: string[] = [base, sizeCls, variantClass, className || ''];
 
   return (
@@ -182,7 +178,13 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   );
 });
 
-/** Icon-only button — 36×36 square, surface bg, border. */
+/**
+ * Icon-only button — 36×36 square, outlined.
+ *
+ * Same plate as the text buttons: a transparent field with a hairline
+ * rule. The rule is what makes it read as a control — a filled square
+ * reads as a swatch, and a row of them reads as a palette.
+ */
 export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement>>(
   function IconButton({ children, className, ...rest }, ref) {
     return (
@@ -191,7 +193,7 @@ export const IconButton = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTM
         type="button"
         {...rest}
         className={[
-          'w-9 h-9 rounded-btn bg-surface text-muted border border-border grid place-items-center',
+          'w-9 h-9 rounded-btn bg-transparent text-muted border border-border grid place-items-center',
           'hover:bg-surface-2 hover:text-ink transition focus-visible:outline-none',
           'focus-visible:ring-2 focus-visible:ring-primary/40',
           className || '',

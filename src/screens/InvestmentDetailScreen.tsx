@@ -45,7 +45,7 @@ import {
 import { fmtBDT, fmtDate } from '../lib/format';
 import { formatDuration } from '../domain/duration';
 import { Button } from '../components/Button';
-import { Field, Input } from '../components/Field';
+import { Field, Input, DateInput } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
 import { isPositiveMoney, POSITIVE_MONEY_ERROR } from '../lib/validation';
 import { Pill } from '../components/Pill';
@@ -307,14 +307,13 @@ export function InvestmentDetailScreen() {
             <button
               type="button"
               onClick={() => setShowContributeForm(true)}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-btn font-bold t-13 text-primary-on hover:opacity-95 active:translate-y-px transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-              style={{ background: 'var(--primary)' }}
+              className="btn-plate btn-plate--primary"
             >
               + Add a contribution
             </button>
           )}
           {status === 'active' && (
-            <Link to={`/investments/${inv!.id}/edit`} className="inline-flex items-center justify-center gap-2 px-[18px] py-2.5 rounded-btn font-bold t-13 bg-surface text-ink border border-border hover:bg-surface-2 transition">
+            <Link to={`/investments/${inv!.id}/edit`} className="btn-plate">
               Edit
             </Link>
           )}
@@ -784,7 +783,7 @@ function ContributeModal({
           />
         </Field>
         <Field label="Date">
-          <Input type="date" value={contribDate} onChange={e => setContribDate(e.target.value)} />
+          <DateInput type="date" value={contribDate} onChange={e => setContribDate(e.target.value)} />
         </Field>
         <Field label="From account">
           <select

@@ -119,6 +119,16 @@ export function seedDemo(state: State): State {
   ];
 
   // ---------- goals ----------
+  //
+  // Goals are DOCUMENTS (2026-12-03 redesign), not savings pots. A
+  // goal is a title, an optional plan body, and a schedule of steps
+  // you tick off.
+  //
+  // A goal stores NO figure of its own. The figure on the sheet is
+  // the SUM of its steps' amounts, so a step that costs something
+  // carries the number and the sheet totals it. The seed deliberately
+  // mixes both kinds so the grid shows the range — some steps carry a
+  // ৳, most do not, and one sheet is closed.
   const goalEmergencyId  = uid();
   const goalLaptopId     = uid();
   const goalVacationId   = uid();
@@ -127,15 +137,81 @@ export function seedDemo(state: State): State {
   const goalMedId        = uid();
 
   const goals = [
-    // `saved` values reflect progress a long-running user might have
-    // (Emergency: 6 × 15000 = 90000, etc.) so the demo doesn't look
-    // entirely flat. Goals are plan-only — these don't touch accounts.
-    { id: goalEmergencyId,  name: 'Emergency fund (6 months)', target: 300000, saved: 90000,  contributions: [], targetDate: dateOffset(365),  createdAt: dateOffset(-700) },
-    { id: goalLaptopId,     name: 'New laptop',                target: 120000, saved: 48000,  contributions: [], targetDate: dateOffset(180),  createdAt: dateOffset(-540) },
-    { id: goalVacationId,   name: 'Cox\u2019s Bazar trip',     target: 40000,  saved: 24000,  contributions: [], targetDate: dateOffset(60),   createdAt: dateOffset(-480) },
-    { id: goalParentsId,    name: 'Parents\u2019 anniversary gift', target: 25000, saved: 10000,  contributions: [], targetDate: dateOffset(45),  createdAt: dateOffset(-300) },
-    { id: goalHomeId,       name: 'Home renovation',           target: 500000, saved: 25000,  contributions: [], targetDate: dateOffset(900),  createdAt: dateOffset(-200) },
-    { id: goalMedId,        name: 'Medical buffer',            target: 80000,  saved: 5000,   contributions: [], targetDate: dateOffset(220),  createdAt: dateOffset(-150) },
+    {
+      id: goalEmergencyId,
+      name: 'Emergency fund (6 months)',
+      notes: 'Six months of expenses, sitting in a savings account where I cannot touch it.',
+      targetDate: dateOffset(365),
+      createdAt: dateOffset(-700),
+      steps: [
+        { id: uid(), label: 'Open a savings account', done: true, createdAt: dateOffset(-700), doneAt: dateOffset(-690) },
+        { id: uid(), label: 'Move the first ৳50,000 in', done: true, amount: 50000, createdAt: dateOffset(-690), doneAt: dateOffset(-560) },
+        { id: uid(), label: 'Reach ৳150,000', done: true, amount: 100000, createdAt: dateOffset(-560), doneAt: dateOffset(-380) },
+        { id: uid(), label: 'Reach ৳225,000', done: false, amount: 75000, createdAt: dateOffset(-380) },
+        { id: uid(), label: 'Reach ৳300,000', done: false, amount: 75000, createdAt: dateOffset(-380) },
+      ],
+    },
+    {
+      id: goalLaptopId,
+      name: 'New laptop',
+      notes: 'The current one cannot run the design work any more.',
+      targetDate: dateOffset(180),
+      createdAt: dateOffset(-540),
+      steps: [
+        { id: uid(), label: 'Decide the model', done: true, createdAt: dateOffset(-540), doneAt: dateOffset(-520) },
+        { id: uid(), label: 'Set aside ৳48,000', done: true, amount: 48000, createdAt: dateOffset(-520), doneAt: dateOffset(-200) },
+        { id: uid(), label: 'Set aside the rest', done: false, amount: 72000, createdAt: dateOffset(-200) },
+        { id: uid(), label: 'Buy it', done: false, createdAt: dateOffset(-200) },
+      ],
+    },
+    {
+      id: goalVacationId,
+      name: 'Cox’s Bazar trip',
+      notes: 'Five days away with Sumi, in the last week of the year.',
+      createdAt: dateOffset(-480),
+      steps: [
+        { id: uid(), label: 'Pick the dates', done: true, createdAt: dateOffset(-480), doneAt: dateOffset(-460) },
+        { id: uid(), label: 'Book the bus', done: false, amount: 4500, createdAt: dateOffset(-460) },
+        { id: uid(), label: 'Find a room near the beach', done: false, amount: 18000, createdAt: dateOffset(-460) },
+        { id: uid(), label: 'Pack', done: false, createdAt: dateOffset(-460) },
+      ],
+    },
+    {
+      id: goalParentsId,
+      name: 'Parents’ anniversary gift',
+      notes: 'Thirty years. They will not ask for anything, so I will decide.',
+      targetDate: dateOffset(45),
+      createdAt: dateOffset(-300),
+      steps: [
+        { id: uid(), label: 'Ask my brother what they want', done: true, createdAt: dateOffset(-300), doneAt: dateOffset(-290) },
+        { id: uid(), label: 'Order the gift', done: true, amount: 25000, createdAt: dateOffset(-290), doneAt: dateOffset(-120) },
+        { id: uid(), label: 'Wrap it', done: false, createdAt: dateOffset(-120) },
+      ],
+    },
+    {
+      id: goalHomeId,
+      name: 'Home renovation',
+      notes: 'The list from the contractor, minus the parts we are not doing yet.',
+      createdAt: dateOffset(-200),
+      steps: [
+        { id: uid(), label: 'Get three written quotes', done: true, createdAt: dateOffset(-200), doneAt: dateOffset(-150) },
+        { id: uid(), label: 'Agree the scope', done: false, createdAt: dateOffset(-150) },
+        { id: uid(), label: 'Book the electrician', done: false, amount: 8000, createdAt: dateOffset(-150) },
+        { id: uid(), label: 'Start the kitchen', done: false, amount: 120000, createdAt: dateOffset(-150) },
+        { id: uid(), label: 'Finish the bathroom', done: false, amount: 65000, createdAt: dateOffset(-150) },
+      ],
+    },
+    {
+      id: goalMedId,
+      name: 'Medical buffer',
+      notes: 'What my father’s surgery cost last year, so the next one is not a crisis.',
+      createdAt: dateOffset(-150),
+      steps: [
+        { id: uid(), label: 'Ask the hospital for the itemised bill', done: true, createdAt: dateOffset(-150), doneAt: dateOffset(-140) },
+        { id: uid(), label: 'Put it in a separate account', done: true, amount: 100000, createdAt: dateOffset(-140), doneAt: dateOffset(-60) },
+        { id: uid(), label: 'Keep topping it up', done: false, amount: 50000, createdAt: dateOffset(-60) },
+      ],
+    },
   ];
 
   // ---------- debts ----------

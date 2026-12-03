@@ -19,8 +19,8 @@
  * incrementing. Wheel-over-number-input is a footgun users hit when
  * they scroll past the field without clicking out first.
  */
-import { Children, cloneElement, forwardRef, isValidElement, useId } from 'react';
-import type { InputHTMLAttributes, ReactElement, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
+import { Children, cloneElement, forwardRef, isValidElement, useCallback, useId, useRef, useState } from 'react';
+import type { InputHTMLAttributes, MutableRefObject, ReactElement, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react';
 
 const INPUT_BASE =
   'w-full bg-surface-2 text-ink rounded-input border border-border ' +
@@ -108,7 +108,7 @@ export function Field({
   // Siblings are decorative — e.g. the "Balance: ৳5,000" hint under a
   // `<Select>` in AddTransactionForm — and must still render, so the
   // children are mapped rather than replaced.
-  const controls = new Set<unknown>([Input, Select, Textarea, AmountInput]);
+  const controls = new Set<unknown>([Input, Select, Textarea, AmountInput, DateInput]);
   const childArray = Children.toArray(children);
   const controlIndex = childArray.findIndex(
     c => isValidElement(c) && isLabelable(c.type, controls),
@@ -127,7 +127,7 @@ export function Field({
   );
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="field flex flex-col gap-1.5">
       <label
         htmlFor={labelable ? controlId : undefined}
         className={[
@@ -158,6 +158,80 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
         onWheel={blurOnWheel ? (e => { (e.target as HTMLInputElement).blur(); onWheel?.(e); }) : onWheel}
         className={[INPUT_BASE, className || ''].join(' ')}
       />
+    );
+  },
+);
+
+/**
+ * A date field with the app's OWN calendar button.
+ *
+ * Chrome draws `::-webkit-calendar-picker-indicator` as a mask, so
+ * its glyph cannot be recoloured — it came out BLACK on the app's
+ * charcoal fields. Hiding it and painting a white calendar over the
+ * input fixed the colour, but left the calendar as a picture with
+ * nothing behind it: clicking it did nothing.
+ *
+ * So the app draws its own calendar (the `background-image` in
+ * app.css) AND puts a real button over it. The button calls
+ * `showPicker()` — the supported API for opening the native picker
+ * from script — and the native indicator is hidden entirely, so
+ * there is only ONE calendar on screen and it is the one that works.
+ *
+ * The rest of the field is still the field: clicking the text puts
+ * a caret in the segments and types into them, and the popup no
+ * longer covers the field above it.
+ */
+export const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
+  function DateInput(props, ref) {
+    const { className, type = 'date', ...rest } = props;
+    const localRef = useRef<HTMLInputElement | null>(null);
+    const [pickerOpen, setPickerOpen] = useState(false);
+
+    // Keep the forwarded ref and our own in step.
+    const setRef = useCallback((node: HTMLInputElement | null) => {
+      localRef.current = node;
+      if (typeof ref === 'function') ref(node);
+      else if (ref) (ref as MutableRefObject<HTMLInputElement | null>).current = node;
+    }, [ref]);
+
+    function openPicker() {
+      const el = localRef.current;
+      if (!el) return;
+      /* `showPicker` needs a user gesture, which a click is. If the
+         browser declines (older Safari), the field still focuses and
+         the user can type the date in. */
+      if (typeof el.showPicker === 'function') {
+        try { el.showPicker(); } catch { /* the browser declined */ }
+      }
+    }
+
+    return (
+      <div className="date-input">
+        <input
+          {...rest}
+          ref={setRef}
+          type={type}
+          onFocus={() => setPickerOpen(true)}
+          onBlur={() => setPickerOpen(false)}
+          className={[INPUT_BASE, 'date-input__field', className || ''].join(' ')}
+        />
+        <button
+          type="button"
+          className="date-input__btn"
+          onMouseDown={e => e.preventDefault()}
+          onClick={openPicker}
+          aria-label="Open the calendar"
+          tabIndex={-1}
+          data-open={pickerOpen ? 'true' : undefined}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden focusable="false">
+            <rect x="2.25" y="3.25" width="11.5" height="10.5" rx="1.75"
+              stroke="currentColor" strokeWidth="1.3" />
+            <path d="M2.25 6.5h11.5M5.25 1.75v2.5M10.75 1.75v2.5"
+              stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          </svg>
+        </button>
+      </div>
     );
   },
 );

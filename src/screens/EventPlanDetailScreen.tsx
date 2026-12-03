@@ -39,8 +39,9 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useStore } from '../domain/store';
 import * as plans from '../domain/plans';
 import { fmtBDT, fmtDate, fmtDateShort, clampNonNegative } from '../lib/format';
+import { eventToneStyle, eventKindLabel } from '../lib/eventTone';
 import { Button } from '../components/Button';
-import { Field, Input } from '../components/Field';
+import { Field, Input, DateInput } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
 import { EmojiPicker } from '../components/planner/EmojiPicker';
 import { PresetEventCategories } from '../components/planner/PresetEventCategories';
@@ -405,11 +406,16 @@ export function EventPlanDetailScreen() {
       {/* ═══════════════════════════════════════════════════════════
           THE TICKET
           ═══════════════════════════════════════════════════════════ */}
-      <div className="event-ticket">
+      <div className="event-ticket" style={eventToneStyle(ev.emoji, ev.name)}>
         {/* ── The body — the itinerary ─────────────────────────── */}
         <div className="event-ticket__body">
           <div className="event-ticket__head">
             <div style={{ minWidth: 0 }}>
+              {/* The ticket's own stamp on the right says what KIND
+                  of occasion this is (Wedding, Trip, Party) and what
+                  state the day is in (Today). The list card carries
+                  the same occasion stamp, so a card and the ticket it
+                  opens are stamped the same way. */}
               <div className="event-ticket__name">{ev.name}</div>
               <div className="event-ticket__serial">Ticket No. {serial}</div>
               <div className="event-ticket__when">
@@ -417,17 +423,23 @@ export function EventPlanDetailScreen() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              <div className={[
-                'event-ticket__stamp',
-                daysToGo >= 0 ? 'event-ticket__stamp--open' : '',
-              ].join(' ')}
-              >
-                {/* The stamp names the thing, not the journey. It used
+              <div className="event-ticket__stamp event-ticket__stamp--open">
+                {/* The stamp names the KIND of occasion — the same
+                    word the list card carries, so a card and the
+                    ticket it opens are stamped the same way. It used
                     to read "Boarding" / "Landed", which is a travel
                     metaphor — and this planner also does weddings,
-                    Eids and project launches. "Event" fits all of
-                    them; "Today" still marks the day itself. */}
-                {daysToGo === 0 ? 'Today' : 'Event'}
+                    Eids and project launches.
+
+                    The stamp carries the occasion's tone whatever the
+                    date says. It used to lose its colour once the
+                    day had passed, so a wedding that was over wore a
+                    grey stamp — but the ticket is still a wedding
+                    ticket, and the plan still belongs to that
+                    occasion.
+
+                    "Today" still marks the day itself. */}
+                {daysToGo === 0 ? 'Today' : eventKindLabel(ev.emoji, ev.name)}
               </div>
               <button
                 type="button"
@@ -1103,7 +1115,7 @@ function NewCategoryCard({ draft, onChange, onSave, onCancel }: {
         />
       </div>
       <Field label="Due date (optional)">
-        <Input type="date" value={draft.dueDate} onChange={e => onChange({ ...draft, dueDate: e.target.value })} />
+        <DateInput type="date" value={draft.dueDate} onChange={e => onChange({ ...draft, dueDate: e.target.value })} />
       </Field>
       <div className="flex gap-2 justify-end">
         <Button variant="outlined-primary" onClick={onSave}>Add cost</Button>
@@ -1259,7 +1271,7 @@ function CategoryEditorModal({ cat, onUpdate, onRemove, onAddItem, onUpdateItem,
             />
           </Field>
           <Field label="Due date">
-            <Input
+            <DateInput
               type="date"
               value={cat.dueDate ?? ''}
               onChange={e => onUpdate({ dueDate: e.target.value || undefined })}
@@ -1592,7 +1604,7 @@ function EditEventModal({
 
         <div className="flex flex-col gap-4">
           <Field label="Event date" hint={dateDraft ? fmtDateShort(dateDraft) : undefined}>
-            <Input
+            <DateInput
               type="date"
               value={dateDraft}
               onChange={e => setDateDraft(e.target.value)}

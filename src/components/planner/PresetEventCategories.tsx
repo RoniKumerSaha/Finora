@@ -350,8 +350,8 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
                     'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-pill t-12 font-semibold border transition',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
                     isActive
-                      ? 'bg-primary text-primary-on border-primary shadow-sm'
-                      : 'bg-surface border-border text-ink hover:border-primary',
+                      ? 'bg-transparent text-primary border-primary'
+                      : 'bg-transparent border-border text-muted hover:border-primary hover:text-primary',
                   ].join(' ')}
                 >
                   <span>{EVENT_KIT_LABELS[kit]}</span>
@@ -359,7 +359,7 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
                     className={[
                       't-10 tabular px-1 py-px rounded-pill',
                       isActive
-                        ? 'bg-primary-on/15 text-primary-on'
+                        ? 'bg-primary-soft text-primary'
                         : 'bg-surface-2 text-muted',
                     ].join(' ')}
                   >
@@ -388,7 +388,9 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border/60">
             <div className="t-12 text-muted">
               <b className="text-ink">{kitAdded}</b> of {tiles.length} added
-              <span className="text-muted-2"> · {EVENT_KIT_LABELS[activeKit]} kit</span>
+              {/* `--muted-2` measured 2.55:1 on this panel's paper —
+                 short of the 4.5:1 the app holds. `--muted` holds it. */}
+              <span className="text-muted"> · {EVENT_KIT_LABELS[activeKit]} kit</span>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               {kitMissing > 0 && (
@@ -396,7 +398,7 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
                   type="button"
                   onClick={addAll}
                   title={`Add every missing ${EVENT_KIT_LABELS[activeKit]} preset`}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold whitespace-nowrap transition bg-surface border border-border text-ink hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold whitespace-nowrap transition bg-transparent border border-border text-muted hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
                 >
                   <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
                     <path d="M2 6 L5 9 L10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -408,7 +410,7 @@ export function PresetEventCategories({ plan }: { plan: EventPlan }) {
                 <button
                   type="button"
                   onClick={removeAllPresets}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold whitespace-nowrap transition bg-surface border border-border text-muted hover:text-danger hover:border-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold whitespace-nowrap transition bg-transparent border border-border text-muted hover:text-danger hover:border-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
                 >
                   <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
                     <path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />

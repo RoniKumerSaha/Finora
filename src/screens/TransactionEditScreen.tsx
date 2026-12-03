@@ -20,7 +20,7 @@ import * as accounts from '../domain/accounts';
 import * as transactions from '../domain/transactions';
 import * as debts from '../domain/debts';
 import { Button } from '../components/Button';
-import { Field, Input, Select, Textarea, AmountInput } from '../components/Field';
+import { Field, Select, Textarea, AmountInput, DateInput } from '../components/Field';
 import { CategoryGrid } from '../components/TypePicker';
 import { useConfirm } from '../components/ConfirmDialog';
 import { fmtDateShort } from '../lib/format';
@@ -218,7 +218,7 @@ export function TransactionEditScreen() {
               </Select>
             </Field>
             <Field label="Date">
-              <Input type="date" value={date} onChange={e => setDate(e.target.value)} />
+              <DateInput type="date" value={date} onChange={e => setDate(e.target.value)} />
             </Field>
           </div>
         )}

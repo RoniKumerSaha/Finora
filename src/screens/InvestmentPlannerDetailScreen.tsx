@@ -45,7 +45,7 @@ import {
 } from '../domain/investmentPlans';
 import { Button } from '../components/Button';
 import { useConfirm } from '../components/ConfirmDialog';
-import { Field, Input } from '../components/Field';
+import { Field, Input, DateInput } from '../components/Field';
 import { DurationField } from '../components/DurationField';
 import { SaveResetBar } from '../components/planner/SaveResetBar';
 import { fmtBDT, fmtDate } from '../lib/format';
@@ -610,7 +610,7 @@ export function InvestmentPlannerDetailScreen() {
             </div>
             <div>
               <Field label="Start date" hideLabel>
-                <Input
+                <DateInput
                   type="date"
                   value={startDate}
                   onChange={e => { setStartDate(e.target.value); patch({ startDate: e.target.value }); }}

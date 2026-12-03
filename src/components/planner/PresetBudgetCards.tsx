@@ -180,7 +180,7 @@ export function PresetBudgetCards({ activeKey, existing }: {
             <button
               type="button"
               onClick={addAll}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold transition bg-surface border border-border text-ink hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold transition bg-transparent border border-border text-muted hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
             >
               <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
                 <path d="M2 6 L5 9 L10 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
@@ -192,7 +192,7 @@ export function PresetBudgetCards({ activeKey, existing }: {
             <button
               type="button"
               onClick={removeAllPresets}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold transition bg-surface border border-border text-muted hover:text-danger hover:border-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold transition bg-transparent border border-border text-muted hover:text-danger hover:border-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger/40"
             >
               <svg width="11" height="11" viewBox="0 0 12 12" fill="none" aria-hidden>
                 <path d="M2 2 L10 10 M10 2 L2 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -208,8 +208,8 @@ export function PresetBudgetCards({ activeKey, existing }: {
               'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-btn t-12 font-semibold transition',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
               expanded
-                ? 'bg-surface border border-border text-ink hover:border-primary'
-                : 'bg-primary text-primary-on border border-primary hover:opacity-90',
+                ? 'bg-transparent border border-border text-muted hover:border-primary hover:text-primary'
+                : 'bg-transparent border border-primary text-primary hover:bg-primary-soft',
             ].join(' ')}
           >
             {expanded ? (

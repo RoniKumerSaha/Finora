@@ -365,14 +365,9 @@ function DebtCard({ debt: d, animDelay = 0 }: { debt: any; animDelay?: number })
               type="button"
               onClick={openPay}
               title={isIOwe ? `Record a payment toward "${d.name}"` : `Record a receipt from "${d.name}"`}
-              style={{
-                background: isIOwe
-                  ? 'color-mix(in srgb, var(--danger) 65%, black)'
-                  : 'color-mix(in srgb, var(--primary) 65%, black)',
-              }}
-              className={`relative z-[1] shrink-0 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[#ffffff] t-13 font-bold tracking-tight border-0 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 transition active:translate-y-px ${isIOwe ? 'focus-visible:ring-danger/40' : 'focus-visible:ring-primary/40'}`}
+              className={`btn-plate btn-plate--sm relative z-[1] shrink-0 ${isIOwe ? 'btn-plate--danger' : 'btn-plate--primary'}`}
             >
-              <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full bg-white" />
+              <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full bg-current" />
               {isIOwe ? 'Pay now' : 'Receive now'}
             </button>
           )}
@@ -394,14 +389,9 @@ function DebtCard({ debt: d, animDelay = 0 }: { debt: any; animDelay?: number })
               type="button"
               onClick={openPay}
               title={isIOwe ? `Record a payment toward "${d.name}"` : `Record a receipt from "${d.name}"`}
-              style={{
-                background: isIOwe
-                  ? 'color-mix(in srgb, var(--danger) 65%, black)'
-                  : 'color-mix(in srgb, var(--primary) 65%, black)',
-              }}
-              className={`relative z-[1] shrink-0 inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[#ffffff] t-13 font-bold tracking-tight border-0 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 transition active:translate-y-px ${isIOwe ? 'focus-visible:ring-danger/40' : 'focus-visible:ring-primary/40'}`}
+              className={`btn-plate btn-plate--sm relative z-[1] shrink-0 ${isIOwe ? 'btn-plate--danger' : 'btn-plate--primary'}`}
             >
-              <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full bg-white" />
+              <span aria-hidden className="inline-block w-1.5 h-1.5 rounded-full bg-current" />
               {isIOwe ? 'Pay now' : 'Receive now'}
             </button>
           )}
@@ -650,8 +640,7 @@ export function DebtsListScreen() {
         </div>
         <Link
           to="/debts/add"
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-btn font-bold t-13 text-primary-on hover:opacity-95 active:translate-y-px transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-          style={{ background: 'var(--primary)' }}
+          className="btn-plate btn-plate--primary"
         >
           <span className="t-13 leading-none">+</span>
           <span>Add</span>

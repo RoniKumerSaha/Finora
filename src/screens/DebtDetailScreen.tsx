@@ -237,7 +237,7 @@ export function DebtDetailScreen() {
           <div className="flex flex-wrap gap-2">
             <Link
               to={`/debts/${debt.id}/edit`}
-              className="inline-flex items-center justify-center gap-2 px-[18px] py-2.5 rounded-btn font-bold t-13 bg-surface text-ink border border-border hover:bg-surface-2 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="btn-plate"
             >
               Edit
             </Link>

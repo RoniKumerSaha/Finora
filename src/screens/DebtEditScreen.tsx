@@ -25,7 +25,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useStore } from '../domain/store';
 import * as debts from '../domain/debts';
 import { Button } from '../components/Button';
-import { Field, Input, Select } from '../components/Field';
+import { Field, Input, Select, DateInput } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
 import { isPositiveMoney, POSITIVE_MONEY_ERROR, POSITIVE_RATE_ERROR, POSITIVE_TERM_ERROR } from '../lib/validation';
 import { addMonthsISO } from '../domain/math';
@@ -396,7 +396,7 @@ export function DebtEditScreen() {
                           : undefined
                       }
                     >
-                      <Input
+                      <DateInput
                         type="date"
                         value={effectiveStart}
                         onChange={e => setStartDate(e.target.value)}
@@ -412,7 +412,7 @@ export function DebtEditScreen() {
                     </div>
                     <div>
                       <Field label="Due date (optional)" hideLabel>
-                        <Input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+                        <DateInput type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
                       </Field>
                     </div>
                   </div>

@@ -53,11 +53,10 @@ const PAGES: Record<HelpTopic, HelpPage> = {
     title: 'How goals work',
     body: (
       <>
-        <p>Set a target amount and a target date. We show how much to save per month to hit
-        the goal on time.</p>
-        <p>Add contributions to track how much you've set aside. Contributions are a plan entry
-        — your account balance is not changed. Move money between accounts the way you
-        normally would; the goal just records how much of the target is parked.</p>
+        <p>A goal is a document, not a savings pot. You write down what you are doing, and
+        you break it into steps you can tick off — "book the bus", "ask my brother", "pack".</p>
+        <p>Most goals have no number on them at all. If yours does, add a figure and we will
+        show it on the sheet; your account balances are never changed by a goal.</p>
       </>
     ),
   },
@@ -131,7 +130,7 @@ function HelpOverlay({ topic, onClose }: { topic: HelpTopic; onClose: () => void
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex items-center justify-center px-[18px] py-2.5 rounded-btn font-bold t-13 bg-primary text-primary-on hover:opacity-95 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+            className="btn-plate btn-plate--primary"
           >
             Got it
           </button>

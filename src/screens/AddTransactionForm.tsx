@@ -41,7 +41,7 @@ import { useStore } from '../domain/store';
 import * as accounts from '../domain/accounts';
 import * as transactions from '../domain/transactions';
 import { Button } from '../components/Button';
-import { Select, Textarea } from '../components/Field';
+import { Select, Textarea, DateInput } from '../components/Field';
 import { CategoryGrid, PresetChips } from '../components/TypePicker';
 import {
   Blank,
@@ -322,7 +322,7 @@ export function AddTransactionForm({ type: initialType }: AddTransactionFormProp
               </Select>
             </Blank>
             <Blank label="Date">
-              <input
+              <DateInput
                 type="date"
                 value={date}
                 onChange={e => setDate(e.target.value)}
@@ -364,7 +364,7 @@ export function AddTransactionForm({ type: initialType }: AddTransactionFormProp
             </BlankStack>
 
             <Blank label="Date">
-              <input
+              <DateInput
                 type="date"
                 value={date}
                 onChange={e => setDate(e.target.value)}

@@ -28,7 +28,7 @@ import * as transactions from '../domain/transactions';
 import { loanEMI, loanPayoffAmount, loanPaymentSplitAt } from '../domain/math';
 import { fmtBDT } from '../lib/format';
 import { Button } from '../components/Button';
-import { Field, Input, Select } from '../components/Field';
+import { Field, Input, Select, DateInput } from '../components/Field';
 import { isPositiveMoney, POSITIVE_MONEY_ERROR } from '../lib/validation';
 import type { Debt, TxType } from '../domain/types';
 
@@ -296,7 +296,7 @@ export function DebtPaymentModal({ debt, outstandingAtOpen, onClose }: Props) {
             />
           </Field>
           <Field label="Date">
-            <Input
+            <DateInput
               type="date"
               value={date}
               onChange={e => setDate(e.target.value)}

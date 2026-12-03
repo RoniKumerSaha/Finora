@@ -230,21 +230,54 @@ export function lastAccountActivity(
 // ---------- Goals (R5) ----------
 
 /**
- * R5: required per-month to hit goal = (target - saved) / monthsLeft.
- * If monthsLeft <= 0, returns Infinity (caller should show "expired").
+ * The goal's FIGURE — the sum of its steps' amounts.
+ *
+ * A goal stores no figure of its own, so this is derived. A goal
+ * whose steps carry no amounts has no figure at all — it is a plan,
+ * not a savings schedule.
  */
-export function goalRequiredPerMonth(goal: Goal, saved: number = goal.saved, now: string | Date = new Date()): number {
+export function goalTarget(goal: Goal): number {
   if (!goal) return 0;
-  const remaining = (Number(goal.target) || 0) - (Number(saved) || 0);
+  return (goal.steps ?? []).reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+}
+
+/**
+ * R5: required per-month to hit the goal's figure = (figure − saved)
+ * / monthsLeft. If monthsLeft <= 0, returns Infinity (caller should
+ * show "expired").
+ *
+ * A goal with no figure has no per-month requirement — it is a plan,
+ * not a savings schedule — so this returns 0.
+ */
+export function goalRequiredPerMonth(goal: Goal, saved: number = 0, now: string | Date = new Date()): number {
+  if (!goal) return 0;
+  const target = goalTarget(goal);
+  if (target <= 0) return 0;
+  const remaining = target - (Number(saved) || 0);
   if (remaining <= 0) return 0;
+  if (!goal.targetDate) return Infinity;
   const months = monthsBetween(today(now), goal.targetDate);
   if (months <= 0) return Infinity;
   return remaining / months;
 }
 
-/** True if the goal is fully funded (saved >= target). */
-export function isGoalCompleted(goal: Goal, saved: number = goal.saved): boolean {
-  return (Number(saved) || 0) >= (Number(goal.target) || 0);
+/**
+ * True if the goal is finished.
+ *
+ * Two ways a sheet closes: every step is ticked, or the user closed
+ * it by hand (`closedAt`) — the escape hatch for a goal written as a
+ * single sentence. A goal with no figure is never "fully funded",
+ * because completion for a document is measured in steps closed, not
+ * in money saved.
+ */
+export function isGoalCompleted(goal: Goal, saved: number = 0): boolean {
+  if (!goal) return false;
+  const steps = goal.steps ?? [];
+  if (steps.length > 0 && steps.every(s => s.done)) return true;
+  if (goal.closedAt) return true;
+  const target = goalTarget(goal);
+  if (target <= 0) return false;
+  return (Number(saved) || 0) >= target;
 }
 
 /** True if the goal's target date is in the past. */
@@ -586,24 +619,43 @@ export function daysToMaturity(investment: Investment, now: string | Date = new 
 // ---------- Goals (R5 — stored `saved`) ----------
 
 /**
- * R6 (stored): `goal.saved` is the running total of
- * `goal.contributions[].amount`. Recomputed on every load by
- * `recomputeGoalSaved` so the stored total never drifts from the line
- * items. This helper is kept for callers that need to read the value
- * with a fallback (e.g. mock data in tests).
+ * How much has been set aside toward the goal.
+ *
+ * A goal no longer keeps a running total — money lives in accounts
+ * and transactions, and a second ledger on the goal would contradict
+ * them. So this reads 0 unless a caller passes the amount it knows
+ * from elsewhere.
  */
-export function goalSaved(goal: Goal): number {
+export function goalSaved(goal: Goal, saved: number = 0): number {
   if (!goal) return 0;
-  return Number(goal.saved) || 0;
+  return Number(saved) || 0;
 }
 
-/** Convenience: progress ratio (0..1) considering stored saved. */
-export function goalProgress(goal: Goal): number {
+/**
+ * Convenience: progress ratio (0..1) considering money saved.
+ *
+ * A goal with no figure has no money progress, so this returns 0 —
+ * the document's progress is measured in steps closed instead.
+ */
+export function goalProgress(goal: Goal, saved: number = 0): number {
   if (!goal) return 0;
-  const target = Number(goal.target) || 0;
-  if (target <= 0) return 1;
-  const saved = goalSaved(goal);
-  return Math.min(1, saved / target);
+  const target = goalTarget(goal);
+  if (target <= 0) return 0;
+  return Math.min(1, goalSaved(goal, saved) / target);
+}
+
+/**
+ * The document's progress: how much of the checklist is closed.
+ *
+ * This is the primary progress measure for a goal, because a goal
+ * is a document and a document is finished when its steps are.
+ * A goal with no steps has no progress yet — it is an empty sheet.
+ */
+export function goalStepProgress(goal: Goal): { done: number; total: number; ratio: number } {
+  const steps = goal?.steps ?? [];
+  const total = steps.length;
+  const done = steps.filter(s => s.done).length;
+  return { done, total, ratio: total > 0 ? done / total : 0 };
 }
 
 // ---------- Investments (R9, R10 — DPS support) ----------

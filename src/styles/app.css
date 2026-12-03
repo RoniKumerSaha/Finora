@@ -43,13 +43,100 @@ input[type="number"]::-webkit-inner-spin-button {
   margin: 0;
 }
 
-/* Native date picker icon — dark on cream in light mode, white on
-   charcoal in dark mode. We can't recolour the indicator directly in
-   WebKit, so we invert the calendar glyph and bump opacity so it reads
-   against the dark surface without looking washed-out. Light mode
-   inherits the browser default (already legible on cream). */
-[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator {
-  filter: invert(1) opacity(0.92);
+/* Native date picker — the ICON and the DROPDOWN PANEL.
+
+   Chrome draws the calendar glyph and the whole calendar popup from
+   the page's COLOUR SCHEME, and it defaults to the OS setting. The
+   app is dark, so the picker is dark too: `color-scheme: dark` on
+   the input tells Chrome to draw that widget in the DARK scheme,
+   which is the one that belongs to this app.
+
+   The GLYPH is still the app's own — Chrome draws the native
+   indicator as a mask, so neither `color-scheme` nor `filter`
+   reaches it, and it came out BLACK on the app's charcoal fields.
+   The old `filter: invert(1)` inverted the whole field, which is
+   why it is gone.
+
+   So the app draws its own calendar — as a real `<button>` (the
+   `DateInput` component), in the app's ink — and calls `showPicker()`
+   when it is pressed. The native indicator is hidden outright, so
+   there is only ONE calendar on screen and it is the one that works.
+
+   The button is a DOM element rather than a background image on the
+   input because a picture cannot be pressed: with the glyph drawn
+   on the field and the native indicator hidden, clicking the
+   calendar did nothing at all.
+
+   The wrapper is `position: relative` and the button is pinned to
+   the right edge, so the field keeps its own layout and the rest of
+   it stays the field — clicking the text puts a caret in the
+   segments, exactly as before. */
+[data-theme="dark"] input[type="date"],
+[data-theme="dark"] input[type="datetime-local"],
+[data-theme="dark"] input[type="month"],
+[data-theme="dark"] input[type="week"],
+[data-theme="dark"] input[type="time"] {
+  color-scheme: dark;
+}
+.date-input {
+  position: relative;
+  display: flex;
+  /* The wrapper is the flex child wherever the field used to be, so
+     it has to grow and shrink exactly like the input it replaced. */
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.date-input__field {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-right: 38px;
+}
+.date-input__btn {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+.date-input__btn:hover {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.date-input__btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* The native calendar glyph, hidden — the app draws its own above.
+
+   Every form in the app that has a date field uses the `DateInput`
+   component, which draws its own calendar button and opens the
+   picker with `showPicker()`. The native indicator is hidden
+   everywhere so there is only ONE calendar on screen, and it is
+   always the one that works. */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator,
+input[type="week"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  width: 16px;
+  height: 16px;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
   cursor: pointer;
 }
 
@@ -280,6 +367,84 @@ input::placeholder, textarea::placeholder {
    `.row-hover` on the `<Link>` or row container. */
 .row-hover { transition: background-color 120ms ease; }
 .row-hover:hover { background: var(--surface-2); }
+
+/* ---- the button plate -------------------------------------------
+   THE ONE BUTTON. Every button in the app is an outlined plate: a
+   transparent field with a coloured border and coloured text. The
+   reference is the goal sheet's "Mark done" — a bounded rectangle of
+   the same paper, drawn in a single colour.
+
+   WHY A PLATE AND NOT A FILL. The app's surfaces are DOCUMENTS —
+   sheets, slips, tickets, blueprints. A solid-filled button sat ON
+   the paper as a different kind of object, a sticker pasted onto a
+   page. An outlined button is a MARK ON THE PAGE: the same ink, the
+   same plane, just a bounded region of it. It also means the weight
+   of a command comes from its COLOUR rather than from whether it
+   happens to be filled — so a primary action and a danger action
+   differ by hue, not by being two different objects.
+
+   The tone is set by a custom property, so one class serves every
+   button and the caller chooses the ink:
+     .btn-plate            neutral — a quiet control
+     .btn-plate--primary   primary green
+     .btn-plate--danger    danger red
+     .btn-plate--accent    accent amber
+
+   `--btn-plate-ink` is the label + border colour and
+   `--btn-plate-wash` is the soft tint the plate fills with on hover.
+   Both default to the neutral pair and are overridden per modifier. */
+.btn-plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 18px;
+  border: 1px solid var(--btn-plate-edge, var(--border));
+  border-radius: var(--radius-btn);
+  background: transparent;
+  color: var(--btn-plate-ink, var(--muted));
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+.btn-plate:hover {
+  background: var(--btn-plate-wash, var(--surface-2));
+}
+.btn-plate:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--btn-plate-ink, var(--muted));
+}
+.btn-plate:active { transform: translateY(1px); }
+.btn-plate:disabled,
+.btn-plate[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.btn-plate--primary {
+  --btn-plate-ink: var(--primary);
+  --btn-plate-edge: var(--primary);
+  --btn-plate-wash: var(--primary-soft);
+}
+.btn-plate--danger {
+  --btn-plate-ink: var(--danger);
+  --btn-plate-edge: var(--danger);
+  --btn-plate-wash: var(--danger-soft);
+}
+.btn-plate--accent {
+  --btn-plate-ink: var(--accent);
+  --btn-plate-edge: var(--accent);
+  --btn-plate-wash: var(--accent-soft);
+}
+/* The small plate — a row-level action rather than a page-level one. */
+.btn-plate--sm {
+  padding: 6px 10px;
+  font-size: 12px;
+  gap: 6px;
+}
 
 /* ---- the sticky bar ---------------------------------------------
    The planner screens park their Save/Delete toolbar at the bottom
@@ -1651,384 +1816,724 @@ main > * {
 }
 
 /* ============================================================
-   THE GOAL RECEIPT (2026-11-26).
+   THE GOAL BLUEPRINT (2026-12-03).
 
-   A goal card rendered as a till receipt: monospaced line items,
-   dashed rules between the sections, and a perforated edge top and
-   bottom. The progress BAR is gone — the receipt is the record,
-   and the numbers carry the progress.
+   A goal is no longer a receipt. It is a DRAWING SHEET — a plan.
 
-   The perforation is drawn as a row of punched semicircles in the
-   PAGE background colour, so the card reads as torn from a roll.
-   The top row's semicircles bite DOWN into the paper; the bottom
-   row's bite UP. The card's `overflow: hidden` clips them to the
-   card's own rectangle, which is what makes the edge look torn.
+   The receipt said "here is what you owe". The blueprint says "here
+   is what you are doing, and how far along you are". That is one
+   change of metaphor, and it changes every part of the surface:
 
-   The stamp is a rotated, bordered label — the one piece of
-   "physical" detail that carries the goal's status.
+     the progress bar        → a measured SCALE, one cell per step
+     the percentage         → "3 of 7 closed"
+     the money rows         → a TITLE BLOCK, in the corner
+     the contribution ledger→ a SCHEDULE of statements you tick
+
+   The sheet is a blue-grey field with a hairline grid, the way a
+   technical drawing is. The title block is the drawing-office
+   convention: a boxed grid in the bottom-right corner holding the
+   sheet's metadata, with the optional figure living there as a
+   note rather than as a headline.
+
+   A goal may carry a figure or carry none. "Read 12 books this
+   year" has no ৳ on it, and that is a first-class goal — the
+   title block says "None" and moves on.
+
+   The card and the detail sheet are the SAME object at two
+   densities, exactly as the checklist design was, but with the
+   scale and the title block instead of a list of ticks.
    ============================================================ */
 
-.goal-receipt {
+/* ---- The sheet ---------------------------------------------- */
+.goal-sheet {
   position: relative;
   overflow: hidden;
-  /* A receipt is not a rounded app card. 6px is enough to read as
-     "a sheet" without looking like a torn-off corner. */
-  border-radius: 6px;
-  /* The extra top/bottom padding clears the punched edge so the
-     first and last line never sit inside a hole. */
-  padding: 22px 20px 24px;
-  /* The paper sits lighter than the page, so the receipt reads as a
-     separate sheet laid on the desk — and so the punched holes
-     (drawn in the PAGE colour) have something to be cut out of.
-     `--surface-3` plus a paper wash lifts the sheet clear of the
-     surface it lies on. */
-  background: var(--surface-3);
-  background-image: linear-gradient(
-    to bottom,
-    rgba(255, 255, 255, 0.05),
-    transparent 46%
-  );
-  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--goal-field, #16202b);
+  /* 2026-12-03 — the grid pattern was dropped. A ruled field
+     competes with the writing on it: the rules ran behind the
+     placeholder words and made them harder to read, and the sheet
+     read as a spreadsheet rather than as a document.
+
+     All that is left is the top wash, which gives the sheet its
+     depth without drawing anything through the text. */
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045), transparent 38%);
+  border: 1px solid color-mix(in srgb, var(--tone, var(--info)) 26%, var(--border));
   box-shadow: var(--shadow-card), var(--card-inset);
   font-family: var(--font-app);
-}
-
-/* The punched edge. `--bg` is the page colour, so the holes read as
-   cut through to the page behind.
-   Both edges are drawn the SAME way — a 9px band whose circles are
-   centred 4.5px from the edge, so each hole is a full circle and the
-   top and bottom match. Drawing the top with the circles centred ON
-   the edge and the bottom with them centred 8px down looks symmetric
-   in the CSS but is not: the card's border-radius clips the top band
-   far more than the bottom, so the two edges never match. */
-.goal-receipt::before,
-.goal-receipt::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 9px;
-  pointer-events: none;
-  z-index: 1;
-  background:
-    radial-gradient(circle at 7px 4.5px, var(--bg) 3.4px, transparent 3.6px) 0 0 / 14px 9px repeat-x;
-}
-.goal-receipt::before { top: 0; }
-.goal-receipt::after { bottom: 0; }
-
-/* The header — the goal's name, set in caps like a till heading,
-   with the status stamp tilted at the far right. */
-.goal-receipt__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.goal-receipt__name {
-  font-size: var(--text-15);
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
   color: var(--ink);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-/* The stamp — a bordered, rotated label. Its colour comes from the
-   `--stamp` custom property, set inline per status. */
-.goal-receipt__stamp {
+/* SCHEME A (2026-12-03) — the ink on the sheet is raised to a
+   near-white of its own, and the placeholder gets a LIGHTER grey
+   than the app's global --muted-2.
+
+   The app's --muted-2 (#647068) against this field measured 3.2:1,
+   which is below the 4.5:1 that placeholder text needs — the words
+   were legible only if you leaned in. These four tokens are the
+   sheet's own, and they measure:
+     ink         15.2:1
+     muted        8.1:1
+     placeholder  6.3:1
+     tone         5.6:1
+   Every one clears the bar. */
+.goal-sheet {
+  --goal-ink: #F2F6FA;
+  --goal-muted: #A8B8C6;
+  --goal-muted-2: #8FA3B4;
+  --goal-tone: #5B9BD8;
+  color: var(--goal-ink);
+}
+
+/* The placeholder on the sheet. The app's global --muted-2 measured
+   3.2:1 on this field; the sheet's own --goal-muted-2 measures
+   6.3:1. Any input sitting ON the sheet inherits the sheet's
+   placeholder — that is where the words were disappearing. */
+.goal-sheet input::placeholder,
+.goal-sheet textarea::placeholder,
+.goal-sheet__editfields input::placeholder,
+.goal-sheet__editfields textarea::placeholder {
+  color: var(--goal-muted-2, #8FA3B4);
+  opacity: 1;
+}
+
+/* A date input's empty state ("mm/dd/yyyy") is NOT a ::placeholder —
+   it is the native control's own text, dimmed by the browser. The
+   only way to lift it is to colour the input itself, so the field
+   is painted in the sheet's ink and the picker icon follows.
+
+   The sheet draws the date in the sheet's own ink. The calendar
+   button is the app's own (`.date-input__btn`), and the popup is
+   DARK — it belongs to this app. */
+.goal-sheet input[type='date'],
+.goal-sheet input[type='datetime-local'],
+.goal-sheet input[type='month'],
+.goal-sheet input[type='week'],
+.goal-sheet input[type='time'] {
+  color: var(--goal-ink, var(--ink));
+  color-scheme: dark;
+}
+
+/* The grid field is drawn in ink, not in the goal's tone, so the
+   sheet reads as paper rather than as a coloured panel. */
+.goal-sheet--plain {
+  background: var(--surface-3);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 40%);
+}
+
+/* ---- The head ----------------------------------------------- */
+.goal-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 24px 18px;
+  border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--info)) 30%, transparent);
+}
+.goal-sheet__title {
+  font-size: var(--text-22);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: var(--goal-ink, var(--ink));
+  line-height: 1.15;
+}
+.goal-sheet--detail .goal-sheet__title {
+  font-size: var(--text-30);
+}
+/* The serial line — the drawing's own reference, in small caps. */
+.goal-sheet__serial {
+  font-size: var(--text-10);
+  color: var(--goal-muted, var(--muted));
+  margin-top: 8px;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+
+/* The stamp — the sheet's status, pressed on in the corner. */
+.goal-sheet__stamp {
   flex: none;
   font-size: var(--text-11);
   font-weight: 700;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  padding: 3px 8px;
+  padding: 5px 10px;
   border: 2px solid var(--stamp, var(--muted));
   color: var(--stamp, var(--muted));
-  border-radius: 4px;
-  transform: rotate(-6deg);
+  border-radius: 3px;
+  transform: rotate(-4deg);
   white-space: nowrap;
 }
 
-/* A dashed rule between the receipt's sections. */
-.goal-receipt__rule {
-  border-top: 1px dashed var(--divider);
-  margin: 12px 0 10px;
-  opacity: 0.9;
+/* ---- The measured scale -------------------------------------
+   A progress bar whose unit is STEPS. One cell per step, filled
+   as the step closes. It is a scale, not a gauge — the drawing
+   office measures in cells. */
+.goal-scale {
+  display: flex;
+  gap: 3px;
+  margin: 0 24px;
+  padding: 18px 0 0;
+}
+.goal-scale > i {
+  flex: 1;
+  height: 8px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  display: block;
+}
+.goal-scale > i.is-on {
+  background: var(--tone, var(--info));
+  border-color: var(--tone, var(--info));
+}
+/* The next step — where the work is now. */
+.goal-scale > i.is-current {
+  border-color: var(--tone, var(--info));
+  background: color-mix(in srgb, var(--tone, var(--info)) 25%, transparent);
 }
 
-/* A line item — the label on the left, the figure on the right. */
-.goal-receipt__row {
+/* The legend under the scale — the sheet's headline figure. */
+.goal-legend {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
-  font-size: var(--text-12);
-  color: var(--muted);
-  padding: 2px 0;
+  gap: 14px;
+  margin: 9px 24px 0;
+  padding-bottom: 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--info)) 22%, transparent);
 }
-.goal-receipt__row > b {
-  color: var(--ink);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-/* The bottom line — "STILL NEEDED" — is the receipt's total, so it
-   gets its own rule and a larger figure. */
-.goal-receipt__row--total {
-  border-top: 1px dashed var(--divider);
-  margin-top: 9px;
-  padding-top: 9px;
-  font-size: var(--text-13);
-}
-.goal-receipt__row--total > b {
-  font-size: var(--text-15);
-}
-
-/* The pace note — the receipt's footnote. It sits under the total,
-   in the pace's own colour, and is the only line that names the
-   pace (ahead / behind). */
-.goal-receipt__pace {
-  margin-top: 8px;
-  font-size: var(--text-10);
-  letter-spacing: 0.04em;
-  color: var(--muted);
-}
-.goal-receipt__pace b {
-  font-weight: 700;
-  color: var(--pace, var(--muted));
-}
-
-/* The "Goal reached" line — the receipt's paid stamp. */
-.goal-receipt__reached {
-  margin-top: 8px;
-  font-size: var(--text-10);
-  letter-spacing: 0.04em;
-  color: var(--primary);
-  font-weight: 700;
-}
-
-/* ============================================================
-   THE GOAL DETAIL PAGE (.goal-detail)
-   ============================================================
-   The goal LIST is a row of small receipts. The DETAIL is one big
-   receipt you can read at arm's length, so the same grammar is
-   reused at a larger scale: a statement of line items, a fill line
-   for the progress, a dashed total, and a footnote in plain words.
-
-   The page is two columns — the receipt on the left, the facts on
-   the right — and both are receipts, so the page reads as a small
-   bundle of slips rather than a form with a sidebar.
-
-   THE TONE FOLLOWS THE GOAL. One slip, three states:
-     active   → mint   (the goal is running)
-     reached  → sage   (the target is met)
-     overdue  → coral  (the date has passed)
-   The wash is a low mix of the state's colour into the paper, so
-   the state is legible before a single word is read.
-   ============================================================ */
-
-/* The two-column page. The receipt column is wider — it carries the
-   statement — and the facts column takes the rest. */
-.goal-detail {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  gap: 18px;
-  align-items: start;
-}
-.goal-detail__col {
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-  min-width: 0;
-}
-@media (max-width: 1080px) {
-  .goal-detail {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-/* A section label in the side column — "BY THE NUMBERS". It sits
-   outside any card, in the page's own ink, so it reads as a heading
-   for the slips below rather than part of one. */
-.goal-detail__sect {
+.goal-legend__k {
   font-size: var(--text-10);
   font-weight: 700;
-  letter-spacing: var(--tracking-wide);
+  color: var(--goal-muted, var(--muted));
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--muted);
-  margin-bottom: -8px;
 }
-
-/* The receipt's TONE. One slip, three states — see the note above.
-   The wash is a mix of the state's colour into the paper, so the
-   state shows before any word is read. */
-.goal-receipt[data-tone='active'] {
-  background:
-    linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--primary) 7%, var(--surface-3)) 0%,
-      color-mix(in srgb, var(--primary) 3%, var(--surface-3)) 55%,
-      var(--surface-3) 100%
-    );
-}
-.goal-receipt[data-tone='reached'] {
-  background:
-    linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--success) 9%, var(--surface-3)) 0%,
-      color-mix(in srgb, var(--success) 3%, var(--surface-3)) 55%,
-      var(--surface-3) 100%
-    );
-}
-.goal-receipt[data-tone='overdue'] {
-  background:
-    linear-gradient(
-      160deg,
-      color-mix(in srgb, var(--danger) 9%, var(--surface-3)) 0%,
-      color-mix(in srgb, var(--danger) 3%, var(--surface-3)) 55%,
-      var(--surface-3) 100%
-    );
-}
-
-/* The FILL LINE — how much of the slip is written in. The one thing
-   a receipt never had, and the reason the detail screen exists: the
-   list card says how much is saved, the detail says how CLOSE. */
-.goal-fill {
-  height: 9px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.30);
-  overflow: hidden;
-  margin: 14px 0 8px;
-  border: 1px solid var(--border);
-}
-.goal-fill > i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(
-    90deg,
-    var(--tone, var(--primary)),
-    color-mix(in srgb, var(--tone, var(--primary)) 65%, #fff)
-  );
-}
-.goal-fillhint {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: var(--text-11);
-  color: var(--muted);
-}
-.goal-fillhint b {
-  color: var(--ink);
+.goal-legend__v {
+  font-size: var(--text-22);
   font-weight: 700;
+  color: var(--goal-ink, var(--ink));
+  letter-spacing: var(--tracking-tight);
   font-variant-numeric: tabular-nums;
 }
+.goal-legend__v span {
+  font-size: var(--text-13);
+  font-weight: 600;
+  color: var(--goal-muted-2, var(--muted-2));
+}
 
-/* The pace note — the receipt's footnote. It says in plain words
-   what the numbers imply: how long is left, what a month costs, and
-   when the target lands. */
-.goal-pace {
-  margin-top: 13px;
-  padding-top: 11px;
-  border-top: 1px dashed var(--divider);
-  font-size: var(--text-11);
-  color: var(--muted);
-  line-height: 1.65;
+/* ---- The body ----------------------------------------------- */
+.goal-sheet__body {
+  padding: 18px 24px 0;
+  font-size: var(--text-13);
+  line-height: 1.68;
+  color: var(--goal-muted, var(--muted));
   font-family: var(--font-body);
 }
-.goal-pace b {
-  color: var(--ink);
+.goal-sheet__body b {
+  color: var(--goal-ink, var(--ink));
   font-weight: 700;
-  font-variant-numeric: tabular-nums;
+}
+.goal-sheet__body p + p {
+  margin-top: 9px;
 }
 
-/* The contribution history — the itemised list of everything paid
-   in. Each row is a line item: the amount in ink, the date and note
-   beneath it in muted type. */
-.goal-history {
-  display: flex;
-  flex-direction: column;
-}
-.goal-hrow {
+/* ---- The schedule -------------------------------------------
+   The checklist. Each row is a statement on the drawing, hung
+   from a leader line down the left margin. */
+.goal-sheet__sect {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border-2);
+  gap: 12px;
+  margin: 20px 24px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--info)) 22%, transparent);
 }
-.goal-hrow:last-child {
+.goal-sheet__sect-k {
+  font-size: var(--text-10);
+  font-weight: 700;
+  color: var(--goal-muted, var(--muted));
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.goal-sheet__sect-n {
+  font-size: var(--text-10);
+  font-weight: 700;
+  color: var(--goal-muted-2, var(--muted-2));
+  letter-spacing: var(--tracking-narrow);
+  text-transform: uppercase;
+}
+.goal-steps {
+  padding: 0 24px;
+}
+
+/* One statement on the schedule. */
+.goal-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 11px 0 11px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 5%, transparent);
+  transition: background 0.15s;
+}
+.goal-step:last-child {
   border-bottom: 0;
 }
-.goal-hrow .ha {
+/* The step's own blank. Same reasoning as the new-step field — a
+   grid item will not shrink below its placeholder's width unless
+   it is told it may. */
+.goal-step input {
+  min-width: 0;
+}
+.goal-step:hover {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+/* The leader line — a drawn rule, not a border. */
+.goal-step::before {
+  content: '';
+  position: absolute;
+  left: 4px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: color-mix(in srgb, var(--tone, var(--info)) 40%, transparent);
+}
+.goal-step.is-done::before {
+  background: color-mix(in srgb, var(--success) 45%, transparent);
+}
+.goal-step:last-child::before {
+  bottom: auto;
+  height: 18px;
+}
+
+.goal-step__t {
   font-size: var(--text-13);
+  color: var(--goal-ink, var(--ink));
+  line-height: 1.4;
+}
+.goal-step.is-done .goal-step__t {
+  color: var(--goal-muted-2, var(--muted-2));
+}
+.goal-step__note {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--text-10);
+  color: var(--goal-muted-2, var(--muted-2));
+  line-height: 1.45;
+}
+.goal-step__fig {
+  font-size: var(--text-12);
   font-weight: 700;
-  color: var(--ink);
+  color: var(--goal-muted, var(--muted));
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
 }
-.goal-hrow .hd {
-  font-size: var(--text-11);
-  color: var(--muted);
-  margin-top: 3px;
+.goal-step__due {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--text-10);
+  font-weight: 500;
+  color: var(--goal-muted-2, var(--muted-2));
+  letter-spacing: 0.03em;
+  text-align: right;
+  white-space: nowrap;
 }
-.goal-hremove {
-  font: inherit;
-  font-size: var(--text-11);
-  font-weight: 600;
-  color: var(--muted);
+
+/* The remove affordance on a step — it stays out of the way until
+   the row is hovered or the button holds focus. */
+.goal-step__drop {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--goal-muted-2, var(--muted-2));
+  font-size: var(--text-15);
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 4px;
   cursor: pointer;
-  flex: none;
-  padding: 4px 9px;
-  border-radius: 6px;
-  border: 1px solid transparent;
-  background: none;
-  transition: color .15s, border-color .15s, background .15s;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
 }
-.goal-hremove:hover {
-  color: var(--danger-title);
-  border-color: var(--danger);
-  background: var(--danger-soft);
+.goal-step:hover .goal-step__drop,
+.goal-step__drop:focus-visible {
+  opacity: 1;
 }
-.goal-hremove:focus-visible {
+.goal-step__drop:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.goal-step__drop:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent);
 }
 
-/* The edit pass — the fields written onto the same slip. Two fields
-   share a row on a wide slip and stack on a narrow one. */
-.goal-editfields {
+/* The tick — a small square that fills when the step closes. The
+   same primitive the event ticket uses. */
+.goal-tick {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1px solid var(--goal-muted-2, var(--muted-2));
+  cursor: pointer;
+  flex: none;
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, border-color 0.15s;
+}
+.goal-tick:hover {
+  border-color: var(--primary);
+}
+.goal-tick > svg {
+  width: 9.5px;
+  height: 9.5px;
+  fill: none;
+  stroke: var(--primary-on);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+}
+.goal-tick.is-on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.goal-tick.is-on > svg {
+  opacity: 1;
+}
+.goal-tick:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+
+/* ---- Add a step --------------------------------------------- */
+.goal-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 24px 0;
+  padding: 9px 0 9px 14px;
+  color: var(--muted);
+  cursor: pointer;
+  width: calc(100% - 38px);
+  text-align: left;
+  transition: color 0.15s;
+  border-top: 1px dashed color-mix(in srgb, var(--tone, var(--info)) 20%, transparent);
+}
+.goal-add:hover {
+  color: var(--primary);
+}
+.goal-add:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 40%, transparent);
+}
+.goal-add__plus {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 1.5px dashed currentColor;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.goal-add__plus > svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.goal-add__t {
+  font-size: var(--text-12);
+  font-weight: 600;
+}
+
+/* ---- The title block -----------------------------------------
+   The drawing-office convention: a boxed grid in the corner
+   holding the sheet's metadata. The figure lives here — a note
+   in the corner, not the headline of the sheet. */
+.goal-titleblock {
+  margin: 20px 24px 24px;
+  border: 1px solid color-mix(in srgb, var(--tone, var(--info)) 32%, transparent);
+  border-radius: 3px;
+  overflow: hidden;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
+}
+.goal-titleblock > div {
+  padding: 11px 13px;
+  border-right: 1px solid color-mix(in srgb, var(--tone, var(--info)) 22%, transparent);
+}
+.goal-titleblock > div:last-child {
+  border-right: 0;
+}
+.goal-titleblock__k {
+  font-size: var(--text-10);
+  font-weight: 700;
+  color: var(--goal-muted-2, var(--muted-2));
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.goal-titleblock__v {
+  margin-top: 6px;
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--goal-ink, var(--ink));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.goal-titleblock__v--sm {
+  font-size: var(--text-11);
+  font-weight: 600;
+  color: var(--goal-muted, var(--muted));
+  letter-spacing: 0.01em;
+}
+.goal-titleblock__v--none {
+  color: var(--goal-muted-2, var(--muted-2));
+  font-weight: 500;
+  font-style: italic;
+}
+
+/* ---- The card ------------------------------------------------
+   The grid version of the sheet. The scale is the only ornament;
+   the title block's figure moves up into a single line. */
+.goal-card__head {
+  padding: 16px 18px 13px;
+  border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--info)) 26%, transparent);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.goal-card__title {
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--goal-ink, var(--ink));
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.goal-card__serial {
+  font-size: var(--text-10);
+  color: var(--goal-muted, var(--muted));
+  margin-top: 6px;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+}
+.goal-card__scale {
+  display: flex;
+  gap: 3px;
+  margin: 14px 18px 0;
+}
+.goal-card__scale > i {
+  flex: 1;
+  height: 6px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  display: block;
+}
+.goal-card__scale > i.is-on {
+  background: var(--tone, var(--info));
+}
+.goal-card__fig {
+  margin: 12px 18px 0;
+  padding-top: 11px;
+  border-top: 1px solid color-mix(in srgb, var(--tone, var(--info)) 22%, transparent);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
   gap: 12px;
 }
-.goal-editfields > :first-child {
+.goal-card__fig-k {
+  font-size: var(--text-10);
+  font-weight: 700;
+  color: var(--goal-muted-2, var(--muted-2));
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.goal-card__fig-v {
+  font-size: var(--text-13);
+  font-weight: 700;
+  color: var(--goal-ink, var(--ink));
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.goal-card__fig-v--none {
+  color: var(--goal-muted-2, var(--muted-2));
+  font-weight: 500;
+  font-style: italic;
+}
+.goal-card__foot {
+  margin: 11px 18px 16px;
+  padding-top: 10px;
+  border-top: 1px dashed color-mix(in srgb, var(--tone, var(--info)) 20%, transparent);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.goal-card__count {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: var(--text-11);
+  color: var(--goal-muted, var(--muted));
+}
+.goal-card__count b {
+  font-size: var(--text-15);
+  font-weight: 700;
+  color: var(--goal-ink, var(--ink));
+  font-variant-numeric: tabular-nums;
+}
+.goal-card__count span {
+  color: var(--goal-muted-2, var(--muted-2));
+}
+
+/* ---- The add-a-step field -----------------------------------
+   A row that appears under the schedule, carrying a statement
+   and an optional figure.
+
+   The buttons belong to the field, so they sit UNDER it — the
+   same way the row of blanks above them reads as a list. Floating
+   them to the far right of the sheet put them a hand's width away
+   from the thing they act on. */
+.goal-newstep {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px;
+  gap: 10px;
+  align-items: center;
+  margin: 0 24px 0;
+  padding: 12px 0 12px 14px;
+}
+.goal-newstep input {
+  width: 100%;
+  /* A grid item's default `min-width: auto` refuses to shrink below
+     its content — and a placeholder is content. Without this, the
+     "Add a step…" text pushes the button off the sheet and the
+     sheet clips it in half. */
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--divider);
+  color: var(--goal-ink, var(--ink));
+  font: inherit;
+  font-size: var(--text-13);
+  padding: 6px 0;
+  border-radius: 0;
+}
+.goal-newstep input::placeholder {
+  color: var(--goal-muted-2, #8FA3B4);
+}
+.goal-newstep input:focus {
+  outline: none;
+  border-bottom-color: var(--primary);
+}
+.goal-newstep input[type='number'] {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+/* The buttons sit under the field they fill, on the field's own
+   left edge — aligned with the statement blank above them, so the
+   eye reads down the column rather than across the sheet. */
+.goal-newstep__actions {
   grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-start;
+  padding-top: 10px;
 }
 @media (max-width: 560px) {
-  .goal-editfields {
+  .goal-newstep {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .goal-newstep input[type='number'] {
+    text-align: left;
   }
 }
 
-/* The receipt's warn box — the "heads up" note in the edit pass. It
-   is the only warm element on the slip, so it reads as a caution
-   pinned to the form rather than as another field's error. */
-.goal-warnbox {
+/* ============================================================
+   THE GOAL PAGE LAYOUT
+   ============================================================ */
+.goal-page {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.goal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+/* The detail sheet is the page. */
+.goal-sheet--detail {
+  margin-top: 4px;
+}
+
+/* The edit pass — the same sheet, with an EDITING stamp. */
+.goal-sheet__editfields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 16px 24px 0;
+}
+.goal-sheet__editfields > :first-child {
+  grid-column: 1 / -1;
+}
+@media (max-width: 560px) {
+  .goal-sheet__editfields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.goal-sheet__warn {
+  margin: 14px 24px 0;
   font-size: var(--text-12);
   line-height: 1.65;
-  color: var(--ink);
+  color: var(--goal-ink, var(--ink));
   background: var(--warn-soft);
   border: 1px solid var(--warn);
   border-radius: 8px;
   padding: 11px 13px;
   font-family: var(--font-body);
 }
-.goal-warnbox strong {
+.goal-sheet__warn strong {
   color: var(--warn);
   font-weight: 700;
+}
+/* The sheet's actions, along its foot.
+
+   These are the sheet's COMMANDS, not a row of loose buttons, so
+   they sit on their own ruled band at the bottom of the paper —
+   separated from the writing above by a rule.
+
+   Within the band the PRIMARY action is held to the right edge and
+   the quiet ones (Cancel, Edit, Reopen) group together on the left.
+   `margin-left: auto` on the primary does the separating, so the
+   order in the markup does not have to change. */
+.goal-sheet__foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 22px 24px 0;
+  padding: 14px 0 18px;
+  border-top: 1px solid color-mix(in srgb, var(--tone, var(--info)) 24%, transparent);
+}
+/* The primary action — the one the sheet is asking for — goes to
+   the far end of the band. */
+.goal-sheet__foot > :last-child {
+  margin-left: auto;
 }
 
 /* ============================================================
@@ -4106,6 +4611,18 @@ main > * {
   min-width: 0;
   text-align: right;
 }
+/* The `DateInput` wrapper carries the field and the calendar button.
+   It has to grow like any other control, and the field inside it has
+   to keep the rule it sits on. */
+.blank__v .date-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+}
+.blank__v .date-input__field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
 .blank__v input,
 .blank__v select,
 .blank__v textarea {
@@ -4180,7 +4697,23 @@ main > * {
 /* A note is prose, not a figure — right-aligned wrapped text is
    unreadable, so the whole textarea stays left-aligned. */
 .blank__v textarea { text-align: left; }
+/* The picker is DARK — it belongs to the app. */
 .blank__v input[type='date'] { color-scheme: dark; }
+/* The app's calendar button, on a blank's RULE.
+
+   The blank's date field has no box — it is a rule you write on — so
+   the button keeps the app's calendar glyph but sits flush with the
+   rule, and the field gives up the room it would need for a
+   right-edge pad. */
+.blank__v .date-input__field { padding-right: 24px; }
+.blank__v .date-input__btn {
+  right: 0;
+  color: var(--muted-2);
+}
+.blank__v .date-input__btn:hover {
+  color: var(--ink);
+  background: transparent;
+}
 .blank__v input[aria-invalid='true'] { color: var(--danger); }
 /* A blank whose value is still empty shows the rule in the
    "waiting" grey rather than the "written" grey. */
@@ -4637,7 +5170,7 @@ main > * {
 /* ============================================================
    THE SHEET LIFT — the one hover every document shares.
 
-   The goal receipt, the investment certificate, the debt
+   The goal blueprint, the investment certificate, the debt
    certificate and the plan sheet are all sheets of paper lying on
    the same desk. So they all answer a pointer the same way: the
    sheet comes up off the desk, its shadow deepens and spreads, and
@@ -4645,7 +5178,7 @@ main > * {
 
    Three different DOM shapes share this one motion:
 
-     .goal-receipt     the link IS the sheet
+     .goal-sheet       the link IS the sheet
      .debt-cert        the link IS the sheet (the overlay Link is a
                        child, so :hover on the sheet still fires)
      .inv-cert         the link WRAPS the sheet, so the sheet needs
@@ -4663,7 +5196,7 @@ main > * {
    ============================================================ */
 
 /* The sheets that ARE the link element. */
-.goal-receipt,
+.goal-sheet,
 .debt-cert {
   transition:
     transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1),
@@ -4680,9 +5213,9 @@ main > * {
 }
 
 @media (hover: hover) {
-  /* --- The sheet IS the link (goal receipt, debt certificate) --- */
-  .card-link--doc.goal-receipt:hover,
-  .card-link--doc.goal-receipt:focus-visible,
+  /* --- The sheet IS the link (goal blueprint, debt certificate) --- */
+  .card-link--doc.goal-sheet:hover,
+  .card-link--doc.goal-sheet:focus-visible,
   .card-link--doc.debt-cert:hover,
   .card-link--doc.debt-cert:focus-visible {
     transform: translateY(-3px);
@@ -4702,10 +5235,65 @@ main > * {
       0 0 0 1px color-mix(in srgb, var(--tone, var(--primary)) 26%, transparent);
   }
 
+  /* ---- THE GOAL CARD — the lift, PLUS the highlight ------------
+     The goal card keeps the sheet-lift above (it comes up off the
+     desk, the shadow deepens, the edge takes the tone) and adds a
+     HIGHLIGHT on top of it: the sheet's edge and its internal
+     rules take MORE of the document's tone, and the title warms a
+     hair toward it.
+
+     WHY BOTH. The lift says "this is an object you could pick up".
+     The highlight says "this is the one you are pointing at". They
+     answer different questions, and the goal card — which sits in a
+     GRID of six rather than alone on a desk — needs both: the
+     motion tells you it is clickable, the colour tells you which
+     one you have found.
+
+     WHY THE PAPER ITSELF DOES NOT CHANGE. The first attempt lifted
+     the sheet's field toward white, and it was far too much: the
+     card went from a dark blue-black sheet to a flat mid grey-blue,
+     and the whole point of the sheet — that it is a DIFFERENT stock
+     of paper from the rest of the app — was gone. A hover should
+     not repaint the document; it should pick it up.
+
+     So the highlight stays in the INK and the RULES, never in the
+     paper. The border takes the tone more strongly, the internal
+     rules draw themselves clearer, and the title warms a little.
+     The field is untouched, so the sheet is still paper. */
+  .card-link--doc.goal-sheet:hover,
+  .card-link--doc.goal-sheet:focus-visible {
+    /* The edge takes the tone more strongly than the plain lift
+       does — this is the highlight's loudest note. */
+    border-color: color-mix(in srgb, var(--tone, var(--info)) 62%, var(--border));
+  }
+
+  /* The title warms — a hair toward the tone, not a recolour. The
+     title is INK, and ink on a document does not change colour
+     because you pointed at the document. */
+  .card-link--doc.goal-sheet:hover .goal-card__title,
+  .card-link--doc.goal-sheet:focus-visible .goal-card__title {
+    color: color-mix(in srgb, var(--goal-ink, var(--ink)) 88%, var(--tone, var(--info)));
+    transition: color 240ms ease;
+  }
+
+  /* The rules inside the card strengthen — the head rule, the
+     figure rule and the foot rule all pick up more of the tone,
+     so the card's internal structure draws itself a little
+     clearer while the pointer is on it. */
+  .card-link--doc.goal-sheet:hover .goal-card__head,
+  .card-link--doc.goal-sheet:hover .goal-card__fig,
+  .card-link--doc.goal-sheet:hover .goal-card__foot,
+  .card-link--doc.goal-sheet:focus-visible .goal-card__head,
+  .card-link--doc.goal-sheet:focus-visible .goal-card__fig,
+  .card-link--doc.goal-sheet:focus-visible .goal-card__foot {
+    border-color: color-mix(in srgb, var(--tone, var(--info)) 46%, transparent);
+    transition: border-color 240ms ease;
+  }
+
   /* The figures warm up — the sheet's numbers come alive under the
      pointer. Same gesture as the plan sheet. */
-  .card-link--doc.goal-receipt:hover .goal-receipt__row > b,
-  .card-link--doc.goal-receipt:focus-visible .goal-receipt__row > b,
+  .card-link--doc.goal-sheet:hover .goal-card__count b,
+  .card-link--doc.goal-sheet:focus-visible .goal-card__count b,
   .card-link--doc.debt-cert:hover .debt-cert__v .n,
   .card-link--doc.debt-cert:focus-visible .debt-cert__v .n,
   .card-link:hover .inv-cert .inv-cert__v .n,
@@ -4720,21 +5308,22 @@ main > * {
      paper. That one detail is what makes the sheet read as an
      OBJECT being handled rather than a div being styled.
 
-     Each stamp already carries its own resting tilt (-6deg, or -9deg
-     for the investment's round rate seal), so the hover transform
-     has to restate that resting tilt before adding to it. Writing
-     `scale(...)` alone would snap the stamp upright, which reads as
-     a jump rather than a press.
+     Each stamp already carries its own resting tilt (-4deg on the
+     blueprint, -6deg on the receipt, -9deg for the investment's
+     round rate seal), so the hover transform has to restate that
+     resting tilt before adding to it. Writing `scale(...)` alone
+     would snap the stamp upright, which reads as a jump rather than
+     a press.
 
      The stamp's COLOUR never changes on hover — the stamp says what
      it is, and only the rule says which document it belongs to. */
-  .card-link--doc.goal-receipt:hover .goal-receipt__stamp,
-  .card-link--doc.goal-receipt:focus-visible .goal-receipt__stamp,
+  .card-link--doc.goal-sheet:hover .goal-sheet__stamp,
+  .card-link--doc.goal-sheet:focus-visible .goal-sheet__stamp,
   .card-link--doc.debt-cert:hover .debt-cert__stamp,
   .card-link--doc.debt-cert:focus-visible .debt-cert__stamp,
   .card-link:hover .inv-cert .inv-cert__stamp,
   .card-link:focus-visible .inv-cert .inv-cert__stamp {
-    transform: rotate(-7deg) scale(1.06);
+    transform: rotate(-5deg) scale(1.06);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   }
   /* The round rate seals — the investment's and the loan debt's —
@@ -4749,7 +5338,7 @@ main > * {
 }
 
 /* The figures carry the transition, so the warmth eases in. */
-.goal-receipt__row > b,
+.goal-card__count b,
 .debt-cert__v .n,
 .inv-cert__v .n {
   transition: filter 240ms ease;
@@ -4757,7 +5346,7 @@ main > * {
 
 /* The stamps and seals carry the transition, so the press eases in
    rather than snapping. */
-.goal-receipt__stamp,
+.goal-sheet__stamp,
 .debt-cert__stamp,
 .debt-cert__seal,
 .inv-cert__stamp,
@@ -4769,8 +5358,8 @@ main > * {
 /* The lift is the whole point of the hover, so a reduced-motion user
    still gets the state change — just without the travel. */
 @media (prefers-reduced-motion: reduce) {
-  .card-link--doc.goal-receipt:hover,
-  .card-link--doc.goal-receipt:focus-visible,
+  .card-link--doc.goal-sheet:hover,
+  .card-link--doc.goal-sheet:focus-visible,
   .card-link--doc.debt-cert:hover,
   .card-link--doc.debt-cert:focus-visible,
   .card-link:hover .inv-cert,
@@ -5842,6 +6431,11 @@ main > * {
    family: every money figure lands on ONE right edge, and the
    row verbs float OVER that edge so they cannot push the numbers
    sideways.
+
+   2026-12-03 — the ticket joins the STAMPED CARD: its paper stays
+   neutral, and the event's colour reaches the eye through the
+   stamp in its head and through the accent figures on the stub.
+   Same grid, same stub, same perforation, same typography.
    ============================================================ */
 
 .event-ticket {
@@ -5869,6 +6463,20 @@ main > * {
 .event-ticket__body {
   padding: 22px 22px 24px;
   min-width: 0;
+  /* The LEFT half of the ticket is DARKER than the stub — the body
+     is the sheet, the stub is the money half, and the tear between
+     them should read as a change of depth.
+
+     The darkening is a BLACK veil, not a tint of the occasion's
+     tone: a tint pulled the whole body toward olive on an amber
+     event and turned the paper a colour it was never meant to be.
+     The tone still reaches the eye through the stamp and the
+     accent figures — the paper just gets deeper. */
+  background-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.38),
+    rgba(0, 0, 0, 0.22) 72%
+  );
 }
 
 .event-ticket__head {
@@ -5910,8 +6518,20 @@ main > * {
   white-space: nowrap;
 }
 .event-ticket__stamp--open {
-  border-color: var(--primary);
-  color: var(--primary);
+  /* The stamp is the ticket's own mark — it carries the occasion's
+     tone, and it is the BRIGHT end of that tone: the stamp is ink
+     laid on paper, so it takes the tone nearly pure.
+
+     The stub's wash below is the SAME tone taken the other way — a
+     flat field of the tone knocked down with black. So the two
+     halves of the ticket share one colour and read at two depths:
+     the stamp says "violet", the fare says "a deep violet sheet".
+
+     The stamp's ink is mixed a little toward the sheet's own white
+     so the palest tone (jade) still clears 4.5:1 on the charcoal
+     ticket. */
+  border-color: color-mix(in srgb, var(--tone, var(--primary)) 82%, transparent);
+  color: color-mix(in srgb, var(--tone, var(--primary)) 88%, var(--ink));
 }
 
 /* ---- The stub — the money, torn off along the perforation ---- */
@@ -5922,12 +6542,39 @@ main > * {
      rhythm. Its left pad is deeper — 22px, matching the body's own
      left pad — because the perforation's teeth eat 10px into this
      edge, and without the extra room the labels sat against the
-     tears. */
+     tears.
+
+     The stub is the money half, so it carries the occasion's tone a
+     little more strongly than the body does — the wash is what
+     tells you the fare belongs to THIS event. */
   padding: 22px 22px 24px;
-  background: linear-gradient(
-    160deg,
-    color-mix(in srgb, var(--accent) 9%, var(--surface-2)),
-    var(--surface-2) 62%
+  /* The stub is the SAME PAPER as the body — one ticket, one sheet.
+     It used to carry a warm olive --accent wash, and later a wash of
+     the occasion's own tone, which put a second hue on a document
+     that already had a green body, and the two halves read as two
+     different papers laid side by side.
+
+     So the wash is gone. What separates the halves is the TEAR: the
+     dashed rule, the perforation's teeth, and one step UP the
+     surface ramp so the money half sits a little LIGHTER than the
+     itinerary half — the same gesture as a fold on a ticket, not a
+     change of stock.
+
+     The body is the darker half (see `.event-ticket__body`), so the
+     two read as one sheet with the stub pulled forward.
+
+     The stub carries a DARK wash of the occasion's own tone — the
+     money half of a ticket is the half that says what the ticket is
+     FOR. It is the SAME tone as the stamp, taken the other way: the
+     stamp is the tone as bright ink, the fare is the tone as a deep
+     field of paper. The wash is laid OVER the paper and knocked down
+     with black, so the hue stays readable as the event's colour
+     while the paper only ever gets DEEPER. */
+  background-color: var(--surface-2);
+  background-image: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--tone, var(--primary)) 34%, rgba(0, 0, 0, 0.68)),
+    color-mix(in srgb, var(--tone, var(--primary)) 34%, rgba(0, 0, 0, 0.68))
   );
   border-left: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent);
   display: flex;
@@ -6002,7 +6649,12 @@ main > * {
   font-size: var(--r-30);
   font-weight: 700;
   letter-spacing: var(--tracking-tight);
-  color: var(--accent);
+  /* The countdown is common ink, not the occasion's tone: the tone
+     now lives in the stub's own wash and in the ticket's stamp, so a
+     coloured countdown said the same thing a third time. The --soon
+     / --now / --past variants below still override it — a countdown
+     that is running out is a warning, not an occasion. */
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
   line-height: 1;
   text-align: right;
@@ -6027,7 +6679,9 @@ main > * {
   transform: translateY(-1px);
 }
 .event-punch__n--soon { color: var(--warn); }
-.event-punch__n--now { color: var(--accent); }
+/* "Today" is common ink — the day itself is not an occasion, and the
+   tone already says what kind of occasion this is. */
+.event-punch__n--now { color: var(--ink); }
 .event-punch__n--past { color: var(--danger); }
 
 /* ---- The stub's money ----
@@ -6069,7 +6723,11 @@ main > * {
   display: block;
   font-size: var(--r-10);
   font-weight: 700;
-  color: var(--muted);
+  /* The label sits on the stub's TONE WASH, which is nearly black —
+     so `--muted` measured 3.5:1 there. It steps up to a lighter
+     monochrome grey, the same on every occasion: the wash already
+     says what kind of event this is. */
+  color: color-mix(in srgb, var(--ink) 68%, transparent);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   /* The label never wraps — "STILL TO PAY" is three words on one
@@ -6112,7 +6770,10 @@ main > * {
 .event-stubrow--big .event-stubrow__n {
   font-size: var(--r-26);
   letter-spacing: var(--tracking-tight);
-  color: var(--accent);
+  /* Common ink, like every other figure — the occasion's tone is
+     carried by the stub's wash and the ticket's stamp, not by the
+     numbers themselves. */
+  color: var(--ink);
   margin-top: 3px;
 }
 
@@ -6961,6 +7622,30 @@ main > * {
    The LIST screen's ticket — the same paper, folded. Each event
    is a stub you can tear off: the name and the date at the top,
    the countdown punched at the foot, and the money in the middle.
+
+   2026-12-03 — THE STAMPED CARD. The paper stays NEUTRAL; the
+   event's colour is carried by a small RUBBER STAMP in the head —
+   the same stamp language the goal sheets, the certificates and the
+   debts already speak. The planner joins an existing family of
+   documents rather than inventing a sixth one.
+
+   WHY a stamp and not a wash. A wash on every card turns the grid
+   into a sweetbox, and the money figures lose their contrast: the
+   rose, sky and violet tones all measured 4.1:1 on the washed
+   paper, under the 4.5:1 the figures need. A stamp puts the colour
+   in one small mark where it cannot touch the numbers at all, and
+   it says WHAT the event is, not merely that it is colourful.
+
+   The tone still carries the accent figures — the countdown and the
+   fare — so the event's identity reaches the eye twice: once as a
+   word on the stamp, once as the colour of its own money.
+
+   The card's STRUCTURE is untouched: same markup, same perforation,
+   same typography, same layout, same white top-gradient, and the
+   same neutral paper it has always had.
+
+   `--tone` is injected inline per card (see `eventToneStyle` in
+   src/lib/eventTone.ts).
    ============================================================ */
 
 .event-card {
@@ -6969,6 +7654,8 @@ main > * {
   flex-direction: column;
   overflow: hidden;
   border-radius: 8px;
+  /* The paper stays NEUTRAL — the tone lives in the stamp and the
+     accent figures, never in the stock of paper. */
   background: var(--surface-3);
   background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 46%);
   border: 1px solid var(--border);
@@ -6979,14 +7666,41 @@ main > * {
     box-shadow 240ms ease,
     border-color 240ms ease;
 }
+
+/* ---- THE TONE EDGE ----
+
+   The card is two halves of one ticket, and they are coloured
+   differently on purpose:
+
+   the TOP half — the event itself: the name, the date, the
+   countdown — stays on the app's COMMON paper, the same charcoal
+   every card in the app is printed on. That half is the same for
+   every occasion, so colouring it would say something the card has
+   not said.
+
+   the BOTTOM half — the fare — is filled with the OCCASION'S OWN
+   TONE. The money belongs to THIS event, and the colour is what
+   tells you so before you read a single figure.
+
+   The fill is a FLAT wash of the tone, knocked down with black so
+   the hue stays readable as the event's colour while the paper only
+   ever gets DEEPER. A plain tint at full strength replaced the
+   paper's colour instead of deepening it, and the card came out a
+   muddy version of the accent.
+
+   It is a flat band, not a gradient: a gradient let the colour fade
+   out halfway up the fare, so the two money rows sat on different
+   amounts of tone and the block read as unfinished. The band's top
+   edge is the tear, and the tear is a HARD edge — that is what makes
+   the card a ticket torn in two. */
 @media (hover: hover) {
   .event-card:has(.event-card__link:hover),
   .event-card:has(.event-card__link:focus-visible) {
     transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--accent) 38%, var(--border));
+    border-color: color-mix(in srgb, var(--tone, var(--accent)) 40%, var(--border));
     box-shadow:
       0 10px 26px -10px rgba(0, 0, 0, 0.6),
-      0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--tone, var(--accent)) 26%, transparent);
   }
 }
 
@@ -6998,7 +7712,7 @@ main > * {
 }
 .event-card__link:focus-visible {
   outline: none;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tone, var(--accent)) 52%, transparent);
 }
 
 /* ---- THE TWO SECTIONS ----
@@ -7026,11 +7740,124 @@ main > * {
 .event-card__figures {
   margin-top: 0;
   padding: 11px 18px 13px;
+  /* The perforation between the event and the fare — the tear that
+     makes the card a ticket torn in two. */
   border-top: 1px dashed color-mix(in srgb, var(--ink) 20%, transparent);
-  background: color-mix(in srgb, var(--bg) 34%, transparent);
+  /* ---- THE FARE BLOCK ----
+
+     The card is a ticket torn in two: the event on top, the fare
+     below, with a dashed rule between them. The fare block is ONE
+     STEP DEEPER than the head — the same paper, pressed down.
+
+     It used to be filled with the OCCASION'S OWN TONE, so a violet
+     band sat under a wedding and an amber one under a puja. But a
+     card whose bottom half is a different colour reads as two
+     documents laid together, not as one sheet torn in two — and the
+     app's rule is that a document's PAPER stays neutral and the
+     tone is carried by ink: the stamp, the accent figures, the
+     hover edge. The stamp already says what kind of occasion this
+     is, and it says it in words.
+
+     So the fare is common paper, one step down. */
+  background-color: color-mix(in srgb, var(--bg) 34%, transparent);
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+/* ---- THE CORNER ------------------------------------------------
+
+   The card's top-right corner holds two things and nothing else: the
+   STAMP, which says what KIND of occasion this is, and the DELETE
+   cross beside it.
+
+   The stamp used to sit on its own line ABOVE the title. That was
+   the worst of both worlds — a tilted box floating over the card
+   read as a button, and it pushed the title down into a card that
+   already carries a date and a countdown below it. In the corner it
+   is what a stamp on a form is: the mark in the top-right, opposite
+   the title, with the whole left side of the head left to the
+   title and the date.
+
+   It is deliberately the app's existing stamp language — the tone's
+   own colour, a thin rule, a small radius and a slight tilt — the
+   same shape as the goal sheet's stamp and the debt certificate's
+   polarity stamp, so the planner's cards join a family of documents
+   instead of inventing a new one. */
+.event-card__corner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+  /* The stamp hangs a little below the delete cross rather than
+     crowding it — two marks, not one stack of buttons. */
+  padding-top: 2px;
+}
+
+.event-card__stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  font-size: var(--r-11);
+  font-weight: 700;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  /* The stamp's ink is the occasion's tone — the BRIGHT end of it,
+     the same end the detail ticket's stamp takes. At the pure tone
+     the lightest of them (rose) sat at 4.37:1 on the charcoal card
+     — just under the 4.5:1 the rest of the app holds — so the ink
+     is mixed a little toward the sheet's own white, which keeps the
+     colour reading as that tone and lifts it over the line. */
+  color: color-mix(in srgb, var(--tone, var(--muted)) 88%, var(--ink));
+  /* A rubber mark, not a plate. A solid 2px box with a fill behind
+     it read as a BUTTON and a screen of them read as a screen of
+     controls; ink on paper is soft, thin and shows the paper
+     through it. */
+  border: 1.5px solid color-mix(in srgb, var(--tone, var(--muted)) 82%, transparent);
+  border-radius: 3px;
+  padding: 3px 8px;
+  /* A hand-pressed stamp never lands square. */
+  transform: rotate(-5deg);
+  background: transparent;
+  white-space: nowrap;
+  /* The tilt swings the box's corners out, so it is pulled in a
+     little to keep the mark clear of the card's edge. */
+  margin-right: 2px;
+}
+
+/* The DELETE cross.
+
+   It used to be the word "Delete" in muted grey — a piece of text
+   sitting in the corner where a reader's eye goes to look for the
+   card's status. The word was too long for the space it was given
+   and it read as a label rather than an action.
+
+   A cross is the universal mark for "remove this", it takes almost no
+   room, and it lets the STAMP own the corner. It stays QUIET until
+   the pointer is on it — muted grey at rest, the danger red on
+   hover and on focus — so a row of cards is not a row of red
+   alarms. */
+.event-card__del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: var(--radius-btn);
+  color: var(--muted-2);
+  transition: color 140ms ease, background-color 140ms ease;
+}
+.event-card__del:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+.event-card__del:focus-visible {
+  outline: none;
+  color: var(--danger);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 45%, transparent);
 }
 
 .event-card__top {
@@ -7038,12 +7865,6 @@ main > * {
   align-items: flex-start;
   justify-content: space-between;
   gap: 12px;
-}
-.event-card__ident { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.event-card__emoji {
-  font-size: var(--r-18);
-  line-height: 1;
-  flex: none;
 }
 .event-card__name {
   font-size: var(--r-15);
@@ -7065,11 +7886,17 @@ main > * {
 /* The year is a quieter part of the date — but it was set in the
    plain muted colour at the same weight as the year before, which
    made "Jan 21 2027" read as two things: a bold date and a stray
-   number. It is now a hair lighter and a size down, so the day and
-   month lead and the year follows. */
+   number. It is now a size down, so the day and month lead and the
+   year follows.
+
+   Quieting the year is done with the SIZE, not by taking the
+   contrast away: `--muted` measured 3.65:1 against this card's own
+   paper, and `--muted-2` came out at 1.87:1 — both short of the
+   4.5:1 the app holds everywhere else. So the year is a lighter
+   grey than `--muted` but still carries the contrast it needs. */
 .event-card__when span {
   font-size: var(--r-10);
-  color: var(--muted-2);
+  color: color-mix(in srgb, var(--ink) 68%, transparent);
 }
 
 /* The perforated edge down the card's left — the ticket's stub
@@ -7111,6 +7938,11 @@ main > * {
   flex: none;
   font-size: var(--r-10);
   font-weight: 700;
+  /* The fare label is MONOCHROME — the same grey on every card. It
+     used to be mixed towards the occasion's tone, so a violet band
+     wore a lavender label and an amber one a cream label; but the
+     fare block is common paper now, and a label that changes colour
+     with the occasion adds a signal the paper is no longer giving. */
   color: var(--muted);
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
@@ -7126,7 +7958,18 @@ main > * {
   white-space: nowrap;
   text-align: right;
 }
-.event-card__fign--accent { color: var(--accent); }
+/* The accent figure — the "still to pay" number. It carries the
+   occasion's tone, so the money belongs to the event it is for.
+
+   NO LONGER. The tone now lives in the fare BAND under the figures
+   and in the stamp at the top of the card, so a coloured number was
+   the same fact said a third time — and it made the figure's
+   contrast swing with the occasion (7.76:1 on a violet band, 6.20:1
+   on a rose one). The figure is common ink now; the band under it
+   says what kind of occasion this is. */
+.event-card__fign--accent {
+  color: var(--ink);
+}
 
 /* The countdown — the third line of the head.
 
@@ -7151,10 +7994,16 @@ main > * {
 .event-card__countn {
   /* The number is the loudest thing in the head — bigger and
      heavier than the date above it, so a glance at the card reads
-     the countdown first. */
+     the countdown first.
+
+     It is common ink, not the occasion's tone: the tone now lives
+     in the fare band and the stamp, and colouring the countdown as
+     well said the same thing three times over. The --soon / --past
+     variants below still override it, because a countdown that is
+     running out or has run out is a WARNING, not an occasion. */
   font-size: var(--r-22);
   font-weight: 700;
-  color: var(--accent);
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-tight);
 }
@@ -7172,24 +8021,46 @@ main > * {
    It rides beside the countdown rather than sitting on a line of
    its own, so a red "2 overdue" is next to the figure it explains
    instead of stranded between two blocks. */
+/* The STATUS — how the card's money stands.
+
+   It used to be a 9px lozenge with a soft fill behind it, which was
+   a whisper on a card whose whole point is the money. But it carries
+   the most important word on the card — three costs are already
+   late — and a whisper is the wrong volume for that.
+
+   So it is a PLATE: the app's own button shape (a thin outline, the
+   8px radius, the ink in the status colour), one size up from the
+   label it used to be. It sits beside the countdown and is read in
+   the same glance.
+
+   The quiet default is a plain grey plate; the alarming states are
+   the same plate in danger or warn ink. Nothing about the SHAPE
+   changes between them — only the colour — so the card does not
+   learn a second vocabulary. */
 .event-card__status {
-  margin-left: 3px;
-  padding: 3px 7px;
-  border-radius: 999px;
-  font-size: 9px;
+  margin-left: 4px;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid color-mix(in srgb, var(--muted) 42%, transparent);
+  border-radius: var(--radius-btn);
+  background: transparent;
+  font-size: var(--r-10);
   font-weight: 700;
   letter-spacing: var(--tracking-wide);
   text-transform: uppercase;
   color: var(--muted);
-  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  white-space: nowrap;
 }
 .event-card__status--overdue {
   color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
 }
 .event-card__status--soon {
   color: var(--warn);
-  background: color-mix(in srgb, var(--warn) 14%, transparent);
+  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
 
 /* ============================================================

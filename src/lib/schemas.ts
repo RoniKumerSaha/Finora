@@ -79,16 +79,37 @@ export const transactionSchema = z.union([transferTxSchema, incomeExpenseTxSchem
 export type TransactionInput = z.infer<typeof transactionSchema>;
 
 // ---------- Goal ----------
+//
+// A goal is a DOCUMENT (2026-12-03 redesign): a title, an optional
+// plan body, and a schedule of steps you tick off. The figure is an
+// OPTIONAL annotation — most goals have no ৳ on them at all ("Read 12
+// books this year") — so an absent amount on a step is valid, not an
+// error.
+//
+// The rules mirror src/domain/goals.ts:
+//   - `name` is required (it is the headline).
+//   - `steps` may be empty (the user can add them on the sheet later).
+//   - a step's `amount`, if present, must be positive. The goal's
+//     figure is the SUM of its steps' amounts — it is derived, never
+//     stored twice.
+//   - `targetDate`, if present, must be a real date. It is NOT required
+//     to be in the future — a sheet whose due date has passed is a
+//     legitimate thing to look at, and the domain marks it "late".
+
+export const goalStepSchema = z.object({
+  label: requiredString('Step'),
+  done: z.boolean().optional(),
+  amount: z.coerce.number().refine(positive, { message: 'Amount must be greater than zero.' }).optional(),
+  dueDate: z.string().optional(),
+  note: z.string().optional(),
+});
+export type GoalStepInput = z.infer<typeof goalStepSchema>;
 
 export const goalSchema = z.object({
-  name: requiredString('Goal name').max(80),
-  target: z.coerce.number().refine(positive, { message: 'Target must be greater than zero.' }),
-  // `saved` is required on the form — the user must consciously type
-  // 0 or a positive number for how much they've already set aside.
-  saved: z.coerce.number().refine(nonNegative, { message: 'Saved cannot be negative.' }),
-  targetDate: isoDate.refine(d => d >= new Date().toISOString().slice(0, 10), {
-    message: 'Target date must be in the future.',
-  }),
+  name: requiredString('Goal title').max(120),
+  notes: z.string().optional(),
+  steps: z.array(goalStepSchema).optional(),
+  targetDate: z.string().optional(),
 });
 export type GoalInput = z.infer<typeof goalSchema>;
 

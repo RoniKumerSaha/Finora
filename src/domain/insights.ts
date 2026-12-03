@@ -25,6 +25,7 @@ import {
   debtPaidSoFar,
   goalProgress,
   goalSaved,
+  goalTarget,
   goalRequiredPerMonth,
   isDebtCompleted,
   isGoalCompleted,
@@ -182,17 +183,9 @@ export function computeStats(
     }
   }
 
-  // Goal contributions — sum by date, not by transaction type. We
-  // build a tiny per-contribution object so we can reuse the same
-  // `txInRange` predicate (it only reads `.date`).
-  for (const goal of state.goals) {
-    for (const c of goal.contributions) {
-      const amt = Number(c.amount) || 0;
-      const pseudo = { date: c.date } as Transaction;
-      if (inRange(pseudo)) savedSum += amt;
-      else if (previousRange && txInRange(pseudo, previousRange)) savedSumPrev += amt;
-    }
-  }
+  // Goals carry no money of their own — a goal's amounts are notes
+  // on its steps, and the money itself lives in the ledger above.
+  // So nothing is added to the "saved toward goals" figure here.
 
   return {
     netFlow,
@@ -575,10 +568,14 @@ export function goalsForInsights(state: StateLike, now: Date = new Date()): Goal
   for (const g of state.goals) {
     const saved = goalSaved(g);
     if (isGoalCompleted(g, saved)) continue;
-    const target = Number(g.target) || 0;
+    // A goal with no figure has no money story to tell, so it has no
+    // row in the insights widget — that widget is about savings.
+    // The figure is the sum of the goal's steps' amounts.
+    const target = goalTarget(g);
+    if (target <= 0) continue;
     const remaining = Math.max(0, target - saved);
     const required = goalRequiredPerMonth(g, saved, now);
-    const pct = Math.round(goalProgress(g) * 100);
+    const pct = Math.round(goalProgress(g, saved) * 100);
     const expired = isGoalExpired(g, now);
     const status: GoalRow['status'] = expired ? 'expired' : 'on-track';
     const perMonthLabel = required === Infinity
@@ -594,7 +591,7 @@ export function goalsForInsights(state: StateLike, now: Date = new Date()): Goal
       pct,
       remaining,
       requiredPerMonth: required,
-      targetDate: g.targetDate,
+      targetDate: g.targetDate ?? '',
       perMonthLabel,
       status,
     });

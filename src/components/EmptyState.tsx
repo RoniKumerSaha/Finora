@@ -39,8 +39,7 @@ export function EmptyState({ illustration, title, description, cta, learnMoreTop
         {cta && (
           <Link
             to={cta.to}
-            className="inline-block mt-4 px-4 py-2.5 rounded-btn t-13 font-bold text-primary-on hover:opacity-95 transition"
-            style={{ background: 'var(--primary)' }}
+            className="btn-plate btn-plate--primary mt-4"
           >
             {cta.label}
           </Link>

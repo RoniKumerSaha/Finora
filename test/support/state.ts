@@ -48,9 +48,9 @@ import type { State } from '@/domain/types';
  *
  * `DEFAULT_STATE` has only `categories` populated, but callers
  * override it with populated accounts / goals / plans all the time,
- * so the copy covers every array. Nested `contributions` and `items`
- * are copied too — a goal's contribution list is mutated in place by
- * `addContribution`, and an event plan's item list by `patchEventPlan`.
+ * so the copy covers every array. Nested `steps` and `items` are
+ * copied too — a goal's checklist is mutated in place by
+ * `addStep`, and an event plan's item list by `patchEventPlan`.
  */
 export function cloneState(state: State): State {
   return {
@@ -59,7 +59,7 @@ export function cloneState(state: State): State {
     transactions: state.transactions.map(t => ({ ...t })),
     goals: state.goals.map(g => ({
       ...g,
-      contributions: g.contributions.map(c => ({ ...c })),
+      steps: (g.steps ?? []).map(s => ({ ...s })),
     })),
     debts: state.debts.map(d => ({ ...d })),
     investments: state.investments.map(i => ({ ...i })),

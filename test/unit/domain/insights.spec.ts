@@ -61,23 +61,25 @@ describe('txInRange', () => {
 });
 
 describe('computeStats', () => {
-  it('aggregates income/expense and goal contributions', () => {
+  it('aggregates income/expense', () => {
     const r = resolveRange('thisMonth', new Date(Date.UTC(2026, 7, 14)));
     const aug = makeState({
       transactions: [
         { id: '1', type: 'income',  amount: 100000, date: '2026-08-10' } as any,
         { id: '2', type: 'expense', amount:  30000, date: '2026-08-11' } as any,
       ],
+      // A goal carries no money of its own — its steps' amounts are
+      // notes, not ledger entries, so they never count toward
+      // "saved toward goals".
       goals: [
-        { id: 'g1', name: 'Laptop', target: 100000, saved: 10000, contributions: [
-          { id: 'c1', amount: 10000, date: '2026-08-12' },
-        ], targetDate: '2027-01-01', createdAt: '2026-01-01' } as any,
+        { id: 'g1', name: 'Laptop', targetDate: '2027-01-01', createdAt: '2026-01-01',
+          steps: [{ id: 's1', label: 'one', done: false, amount: 100000, createdAt: '2026-01-01' }] } as any,
       ],
     });
     const stats = computeStats(aug, r, 'thisMonth');
     expect(stats.netFlow).toBe(70000);
     expect(stats.avgMonthlyExpense).toBe(30000);
-    expect(stats.savedTowardGoals).toBe(10000);
+    expect(stats.savedTowardGoals).toBe(0);
   });
 });
 
@@ -160,10 +162,17 @@ describe('goalsForInsights', () => {
   it('skips completed goals and sorts by date', () => {
     const state = makeState({
       goals: [
-        { id: 'g1', name: 'B', target: 100, saved: 0,   contributions: [], targetDate: '2026-12-01', createdAt: '2026-01-01' },
-        { id: 'g2', name: 'A', target: 200, saved: 0,   contributions: [], targetDate: '2026-09-01', createdAt: '2026-01-01' },
-        // "Done" is fully funded via its `saved` field — plan-only.
-        { id: 'g3', name: 'Done', target: 100, saved: 100, contributions: [], targetDate: '2026-01-01', createdAt: '2026-01-01' },
+        // The figure is the sum of a goal's step amounts — goals carry
+        // no money of their own.
+        { id: 'g1', name: 'B', targetDate: '2026-12-01', createdAt: '2026-01-01',
+          steps: [{ id: 's1', label: 'one', done: false, amount: 100, createdAt: '2026-01-01' }] },
+        { id: 'g2', name: 'A', targetDate: '2026-09-01', createdAt: '2026-01-01',
+          steps: [{ id: 's2', label: 'one', done: false, amount: 200, createdAt: '2026-01-01' }] },
+        // "Done" is closed by hand — the escape hatch for a sheet the
+        // user finished without ticking every step.
+        { id: 'g3', name: 'Done', targetDate: '2026-01-01', createdAt: '2026-01-01',
+          closedAt: '2026-01-01',
+          steps: [{ id: 's3', label: 'one', done: false, amount: 100, createdAt: '2026-01-01' }] },
       ],
     });
     const rows = goalsForInsights(state, new Date(Date.UTC(2026, 7, 14)));

@@ -34,6 +34,7 @@ import { AccountEditScreen } from './screens/AccountEditScreen';
 import { GoalsListScreen } from './screens/GoalsListScreen';
 import { GoalAddScreen } from './screens/GoalAddScreen';
 import { GoalDetailScreen } from './screens/GoalDetailScreen';
+import { GoalEditScreen } from './screens/GoalEditScreen';
 import { DebtsListScreen } from './screens/DebtsListScreen';
 import { DebtAddScreen } from './screens/DebtAddScreen';
 import { DebtDetailScreen } from './screens/DebtDetailScreen';
@@ -141,6 +142,7 @@ export function App() {
           <Route path="/goals" element={<GoalsListScreen />} />
           <Route path="/goals/add" element={<GoalAddScreen />} />
           <Route path="/goals/:id" element={<GoalDetailScreen />} />
+          <Route path="/goals/:id/edit" element={<GoalEditScreen />} />
 
           <Route path="/debts" element={<DebtsListScreen />} />
           <Route path="/debts/add" element={<DebtAddScreen />} />

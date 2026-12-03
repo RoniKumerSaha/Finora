@@ -21,7 +21,7 @@ import { useStore } from '../domain/store';
 import * as investments from '../domain/investments';
 import * as accounts from '../domain/accounts';
 import { Button } from '../components/Button';
-import { Select } from '../components/Field';
+import { Select, DateInput } from '../components/Field';
 import {
   Blank,
   BlankStack,
@@ -333,7 +333,7 @@ export function InvestmentAddScreen() {
         )}
 
         <Blank label="Starts on" empty={!startDate}>
-          <input
+          <DateInput
             type="date"
             value={startDate}
             onChange={e => setStartDate(e.target.value)}
