@@ -49,6 +49,9 @@ export interface AddDebtInput {
   direction: DebtDirection;
   total: number;
   dueDate?: string;
+  /** The day the money arrived. On a LOAN this anchors the term: the
+   *  end date is derived from it (`startDate + termMonths`). */
+  startDate?: string;
   person?: string;
   /** V1.1: 'flat' (default) or 'loan'. */
   kind?: DebtKind;
@@ -77,6 +80,7 @@ export function add(state: State, input: AddDebtInput): State {
     total: Number(input.total),
     paidSoFar: 0,
     dueDate: input.dueDate,
+    startDate: input.startDate,
     person: input.person?.trim() || undefined,
     status: 'active',
     kind: input.kind,
@@ -99,6 +103,7 @@ export function update(state: State, id: string, patch: Partial<AddDebtInput>): 
     direction: patch.direction ?? existing.direction,
     total: patch.total ?? existing.total,
     dueDate: patch.dueDate !== undefined ? patch.dueDate : existing.dueDate,
+    startDate: patch.startDate !== undefined ? patch.startDate : existing.startDate,
     person: patch.person !== undefined ? patch.person : existing.person,
     kind: patch.kind !== undefined ? patch.kind : existing.kind,
     interestRate: patch.interestRate !== undefined

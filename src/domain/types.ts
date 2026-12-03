@@ -89,6 +89,15 @@ export interface Debt {
   total: number;
   paidSoFar: number;         // cache — recomputed on every load
   dueDate?: ISODate;
+  /** The day the money arrived. On a LOAN this is the term's near
+   *  end, and `dueDate` is computed from it (`startDate + termMonths`).
+   *  On a FLAT debt it is unused — an informal IOU has no schedule,
+   *  so it only ever has a due date.
+   *
+   *  Optional: records written before this field existed read as
+   *  undefined, and `debtStartDate` falls back to walking the due
+   *  date back by the term. */
+  startDate?: ISODate;
   person?: string;
   status: DebtStatus;
   /** V1.1: how payments are accounted. Defaults to 'flat' on read. */

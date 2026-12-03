@@ -322,6 +322,115 @@ export function debtOutstanding(debt: Debt, transactions: Transaction[]): number
 }
 
 /**
+ * The split a payment dated `date` would ACTUALLY get, once the whole
+ * ledger is replayed in chronological order.
+ *
+ * `debtOutstanding` walks the linked transactions in date order and
+ * derives each payment's interest from the balance the previous one
+ * left behind. So where a payment lands in the timeline changes its
+ * split: a payment dated BEFORE an existing one is replayed first, so
+ * it is split against a LARGER balance and carries more interest
+ * than the same amount would carry today.
+ *
+ * The payment modal needs this because it lets the user backdate.
+ * Previewing the split as "if this were the next payment" would be a
+ * lie for any backdated entry — and the user would see a different
+ * number in the toast than the one they approved.
+ *
+ * Pure: takes the debt, the existing transactions, and the candidate
+ * payment; returns the breakdown the payment would really get.
+ */
+export function loanPaymentSplitAt(
+  debt: Debt,
+  transactions: Transaction[],
+  payment: { amount: number; date: string },
+): LoanPaymentBreakdown {
+  const rate = Number(debt.interestRate) || 0;
+  const total = Number(debt.total) || 0;
+  const pay = Number(payment.amount) || 0;
+  const date = payment.date;
+
+  // Every payment against this debt, in the direction that reduces it.
+  const existing = transactions
+    .filter(t => t.linkedDebtId === debt.id)
+    .filter(t =>
+      (debt.direction === 'i_owe' && t.type === 'expense') ||
+      (debt.direction === 'owed_to_me' && t.type === 'income'))
+    .map(t => ({ amount: Number(t.amount) || 0, date: t.date, id: t.id }));
+
+  // Replay the ledger WITHOUT the candidate — the balance the debt is
+  // heading for.
+  const without = replay(existing, total, rate);
+
+  // Replay it WITH the candidate inserted at its own date. The
+  // candidate is walked like any other payment — that is the point: it
+  // gets the split its real position earns it, so a backdated payment
+  // is measured against the balance that really was outstanding on
+  // that day.
+  const withCandidate = replay(
+    existing.concat([{ amount: pay, date, id: CANDIDATE_ID }]),
+    total,
+    rate,
+  );
+
+  // The INTEREST the candidate carries is read straight off its own
+  // split in the replay — the interest on the balance it lands
+  // against.
+  const interest = withCandidate.interestOfCandidate;
+
+  // The PRINCIPAL the candidate retires is the change it makes to the
+  // debt's final balance — NOT the raw split figure. The two differ
+  // when the ledger holds payments dated after the candidate: those
+  // payments were going to retire balance the candidate has already
+  // taken, so the candidate's real contribution is smaller than its
+  // own split suggests. Reporting the split figure alone would claim
+  // a principal larger than the whole debt.
+  const principal = Math.max(0, without.outstanding - withCandidate.outstanding);
+
+  const applied = interest + principal;
+  return {
+    interest,
+    principal,
+    paid: pay,
+    surplus: Math.max(0, pay - applied),
+    clearsDebt: withCandidate.outstanding <= 0,
+    outstandingAfter: withCandidate.outstanding,
+  };
+}
+
+/**
+ * The marker id for the payment being evaluated inside a replay. It
+ * sorts before any real transaction id (which is a uuid), so a
+ * candidate dated the same day as an existing payment is replayed
+ * first — the earlier of two payments for the same day.
+ */
+const CANDIDATE_ID = ' candidate';
+
+/**
+ * Replay a loan's payments in date order and report the balance they
+ * leave behind — plus, for the entry tagged as the candidate, the
+ * interest that entry carried.
+ */
+function replay(
+  entries: { amount: number; date: string; id: string }[],
+  total: number,
+  rate: number,
+): { outstanding: number; interestOfCandidate: number } {
+  const sorted = entries.slice().sort((a, b) => {
+    const d = a.date.localeCompare(b.date);
+    return d !== 0 ? d : a.id.localeCompare(b.id);
+  });
+  let outstanding = total;
+  let interestOfCandidate = 0;
+  for (const e of sorted) {
+    const split = loanPaymentSplit(outstanding, e.amount, rate);
+    if (e.id === CANDIDATE_ID) interestOfCandidate = split.interest;
+    outstanding = Math.max(0, outstanding - split.principal);
+  }
+  return { outstanding, interestOfCandidate };
+}
+
+/**
  * R8: a debt is complete when nothing is left outstanding.
  *
  * Flat debts: paidSoFar >= total.
@@ -334,6 +443,58 @@ export function isDebtCompleted(debt: Debt, transactions: Transaction[]): boolea
   if (!debt) return false;
   if (debt.kind === 'loan') return debtOutstanding(debt, transactions) <= 0;
   return debtPaidSoFar(debt, transactions) >= (Number(debt.total) || 0);
+}
+
+/**
+ * The day a debt's term OPENED.
+ *
+ * Every debt has a near end: the day the money arrived. That is the
+ * `startDate` the form collects, and it is the truth the user
+ * actually knows — "I borrowed this in March".
+ *
+ * RECORDS WRITTEN BEFORE `startDate` EXISTED have no stored start.
+ * For a LOAN, the near end is recovered by walking the due date BACK
+ * by the term — the same arithmetic in reverse, and the only thing
+ * that can be recovered from what such a record holds. A loan saved
+ * with a due date and a term therefore still shows a full span; only
+ * a loan missing BOTH dates shows a half-span. A FLAT debt with no
+ * stored start cannot be recovered at all — it has no term to walk
+ * back by — so it simply has no near end to report.
+ */
+export function debtStartDate(debt: Debt): ISODate | null {
+  if (!debt) return null;
+  // The stored start wins — it is the real day the money arrived.
+  if (debt.startDate) return debt.startDate;
+  if (debt.kind !== 'loan') return null;
+  const term = Math.floor(Number(debt.termMonths) || 0);
+  if (term <= 0 || !debt.dueDate) return null;
+  // Walk the due date back by the term. addMonthsISO clamps the day
+  // to the target month's last day, and walking backwards with the
+  // same clamp keeps a Jan 31 start and a Feb 28 due date consistent.
+  return addMonthsISO(debt.dueDate, -term);
+}
+
+/**
+ * The day a debt's term ENDS.
+ *
+ * For a LOAN this is `startDate + termMonths` — the far end of the
+ * schedule, derived from the near end the user entered. Deriving it
+ * rather than asking for it is the point: a loan's end is not a free
+ * choice, it is what the term makes it, and asking the user to type
+ * a date that the term already determines invites the two to
+ * disagree.
+ *
+ * For a FLAT debt there is no schedule, so the end is simply the due
+ * date the user set.
+ */
+export function debtEndDate(debt: Debt): ISODate | null {
+  if (!debt) return null;
+  if (debt.kind !== 'loan') return debt.dueDate ?? null;
+  const term = Math.floor(Number(debt.termMonths) || 0);
+  const start = debtStartDate(debt);
+  if (term > 0 && start) return addMonthsISO(start, term);
+  // No term to walk forward with — fall back to the stored due date.
+  return debt.dueDate ?? null;
 }
 
 // ---------- Investments (R9, R10) ----------
@@ -822,6 +983,57 @@ export function loanEMI(
 export interface LoanPaymentSplit {
   interest: number;
   principal: number;
+}
+
+/**
+ * The full breakdown of one payment on a loan-kind debt.
+ *
+ * `interest` + `principal` is what the payment actually retires. The
+ * difference between the gross payment and that sum is the SURPLUS —
+ * money the user handed over that the debt did not need.
+ *
+ * The surplus is not an error: the final payment of a loan is always
+ * smaller than the EMI (it is the remaining principal plus one
+ * month's interest), so paying a full EMI at the end necessarily
+ * leaves a remainder. It has to be SHOWN, because a split preview
+ * that reads "৳4 interest · ৳418 principal" under an amount of 471
+ * looks like the app lost ৳49 — and a user who cannot see where the
+ * money went will not trust the number.
+ */
+export interface LoanPaymentBreakdown extends LoanPaymentSplit {
+  /** The gross amount the user is paying. */
+  paid: number;
+  /** Money paid beyond what the debt needed. Always >= 0. */
+  surplus: number;
+  /** True when this payment retires the debt completely. */
+  clearsDebt: boolean;
+  /** What is still owed once the whole ledger — including this
+   *  payment — has been replayed. */
+  outstandingAfter: number;
+}
+
+/**
+ * The amount that retires a loan debt in full right now: the
+ * outstanding principal plus one month's interest on it.
+ *
+ * This is the "payoff figure" — the number a borrower actually owes
+ * on the day they clear the balance, and the number that should be
+ * pre-filled in the payment box when the debt is nearly done.
+ *
+ * It matters because the standard EMI is computed from the ORIGINAL
+ * principal over the whole term. On a loan three payments from the
+ * end, the EMI is still a full amortisation slice, but the debt is
+ * only a few thousand taka from closing — pre-filling the EMI asks
+ * the user to overpay, and pre-filling the payoff asks them to
+ * underpay. The payoff figure is the one that clears the debt.
+ */
+export function loanPayoffAmount(outstanding: number, annualRate: number): number {
+  const out = Number(outstanding) || 0;
+  if (out <= 0) return 0;
+  const rate = Number(annualRate) || 0;
+  const monthlyRate = rate / 100 / 12;
+  const interest = monthlyRate > 0 ? Math.round(out * monthlyRate) : 0;
+  return out + interest;
 }
 
 /**
