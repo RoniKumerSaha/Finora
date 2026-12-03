@@ -2221,6 +2221,106 @@ main > * {
   white-space: nowrap;
 }
 
+/* ============================================================
+   THE TERM SPAN (.cert-term)
+   ============================================================
+   Every instrument has a lifespan, and this is where the lifespan
+   is printed: the day the money went in, the day it comes back out.
+
+   It is a ROW, not a pair of fields. Two labels side by side read as
+   two unrelated facts — "12 Aug 2026" and "12 Aug 2027" with nothing
+   between them. The hairline between them is what turns two dates
+   into a SPAN: a journey from one end to the other, with the length
+   of the term visible as the gap you have to cross.
+
+   It sits BELOW the money row rather than inside it. The money row
+   says how much; this says over what period. Keeping them as two
+   rows means the reader's eye sweeps down twice — figures first,
+   then time — instead of hunting across a mixed grid for a date.
+
+   The mature date wears the document's own tone: it is the date the
+   reader acts on. A term that has already run out dims that end,
+   because the date is history rather than a deadline.
+   ============================================================ */
+
+.cert-term {
+  display: grid;
+  grid-template-columns: auto minmax(24px, 1fr) auto;
+  align-items: end;
+  gap: 0 14px;
+  margin-top: 14px;
+  padding-top: 13px;
+  border-top: 1px solid var(--border);
+}
+.cert-term__end { min-width: 0; }
+.cert-term__end--right { text-align: right; }
+.cert-term__k {
+  font-size: var(--r-10);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.cert-term__v {
+  font-size: var(--r-15);
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-tight);
+  white-space: nowrap;
+}
+/* The mature date is the deadline — it wears the document's tone so
+   the reader finds it without reading the label. */
+.cert-term__end--right .cert-term__v { color: var(--tone, var(--ink)); }
+/* A term that has run out: the date is history, not a deadline. */
+.cert-term__end--matured .cert-term__v {
+  color: var(--muted);
+}
+/* An end the record does not have — the date was never captured.
+   Dimmed rather than hidden: the slot stays, so the reader can see
+   the instrument is missing one of its two bookends. */
+.cert-term__end--empty .cert-term__v {
+  color: var(--muted);
+  opacity: 0.5;
+}
+/* The connector. A hairline that runs between the two dates, sitting
+   on their BASELINE so it reads as a line under the figures rather
+   than a rule floating between the labels.
+
+   It uses --divider, not --border: --border is the hairline that
+   SEPARATES rows (the rule above the engraved fields), and at that
+   weight it disappeared against the certificate's dark sheet. This
+   line carries meaning — it is what turns two dates into a span — so
+   it has to be visible. */
+.cert-term__line {
+  height: 1px;
+  background: var(--divider);
+  margin-bottom: 7px;
+}
+
+/* On a narrow sheet the two dates and the connector cannot share a
+   row — "12 Aug 2026" and "12 Aug 2027" are each about as wide as
+   the phone allows, and the connector would be squeezed to nothing.
+   So the span STACKS: the open date on top, the mature date below,
+   with the connector turned vertical into an arrow between them. The
+   reading is the same (downward instead of rightward); only the
+   direction changes. */
+@media (max-width: 460px) {
+  .cert-term {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 0;
+  }
+  .cert-term__end--right { text-align: left; }
+  .cert-term__line {
+    width: 1px;
+    height: 14px;
+    margin: 5px 0 5px 4px;
+    background: var(--divider);
+  }
+}
+
 /* The ledger — the two dated lines. */
 .inv-cert__ledger {
   margin-top: 14px;
