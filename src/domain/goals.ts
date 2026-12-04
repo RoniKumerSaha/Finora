@@ -1,18 +1,27 @@
 /**
  * goals.ts — pure CRUD for goal documents.
  *
- * 2026-12-03 redesign: a goal is no longer a financial instrument.
- * It is a DOCUMENT — a title, an optional body, and a checklist of
- * steps you tick off. That is the whole thing.
+ * 2026-12-04 redesign ("two kinds of paper"): a goal is either a
+ * NOTE you wrote yourself, or a PROMISE with a number and a date.
+ * So Goals prints two kinds of paper — a **sheet** for the note, a
+ * **certificate** for the promise.
  *
- * So the content is `steps`, and progress is measured in steps
- * closed. There is NO figure, no amount saved and no contributions:
- * money lives in accounts and transactions, and a goal that kept a
- * second running total would be a second, contradictory ledger.
+ * The KIND IS NEVER STORED. It is read off the goal's `target`:
+ *
+ *   target present → a certificate (a promise with a number)
+ *   target absent  → a sheet (a note you wrote for yourself)
+ *
+ * One rule, re-derived on every render, so clearing the target turns
+ * a certificate back into a sheet with nothing else to remember.
+ *
+ * The `target` is STATED, never tracked: there is no `saved`, no
+ * running total and no contributions. Money lives in accounts and
+ * transactions, and a goal that kept a second running total would
+ * be a second, contradictory ledger.
  *
  * Migration: when an old goal — which was a savings target with an
- * amount saved — is loaded, its figure becomes a step on the sheet,
- * so nothing the user wrote is silently lost. See
+ * amount saved — is loaded, its target is KEPT, because that is now
+ * the field that decides which paper it is. See
  * `migrateGoalsToDocuments`.
  */
 import type { Goal, GoalStep, State } from './types';
@@ -26,6 +35,34 @@ export function list(state: State): Goal[] {
 
 export function get(state: State, id: string): Goal | undefined {
   return state.goals.find(g => g.id === id);
+}
+
+/* ---------- the two kinds of paper ---------- */
+
+/**
+ * The goal's KIND — which paper it is printed on.
+ *
+ *   'sheet'       a note. No money anywhere on it.
+ *   'certificate' a promise. A face, a deadline and milestones.
+ *
+ * The kind is DERIVED from the `target`, never stored. A goal with a
+ * target is a certificate; a goal without one is a sheet. There is no
+ * `kind` field to fall out of step with the number.
+ *
+ * A target of zero is no target. A goal that "saves ৳0" is a note
+ * about nothing, and it should read as a sheet rather than as a
+ * certificate engraved with a zero.
+ */
+export type GoalKind = 'sheet' | 'certificate';
+
+export function goalKind(goal: Goal | undefined): GoalKind {
+  if (!goal) return 'sheet';
+  return goal.target != null && Number(goal.target) > 0 ? 'certificate' : 'sheet';
+}
+
+/** True when the goal is a certificate — a promise with a number. */
+export function isCertificate(goal: Goal | undefined): boolean {
+  return goalKind(goal) === 'certificate';
 }
 
 /* ---------- the checklist ---------- */
@@ -99,15 +136,26 @@ export interface AddStepInput {
 }
 
 /**
- * The goal's FIGURE — the sum of its steps' amounts.
+ * The goal's PROMISE — the amount on a certificate's face.
  *
- * A goal stores no figure of its own. The number on the title block
- * is derived from the schedule, so it can never drift out of step
- * with the steps it was drawn from. A step with no amount counts as
- * zero; a goal with no amounts has no figure at all.
+ * A sheet has no promise and no figure, so this is 0 for one. The
+ * number is STATED, never tracked: it is what the user said they
+ * would do, and the app keeps no running total beside it.
  */
-export function goalFigure(goal: Goal): number {
-  return (goal?.steps ?? []).reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
+export function goalPromise(goal: Goal): number {
+  return goalKind(goal) === 'certificate' ? Number(goal!.target) : 0;
+}
+
+/**
+ * The sum of a certificate's milestone amounts.
+ *
+ * The milestones carry the amounts that are PARTS of the promise — the
+ * last one is the promise itself and carries nothing, so the sum never
+ * restates the face. A sheet has no milestones with money on them.
+ */
+export function goalMilestoneTotal(goal: Goal): number {
+  if (goalKind(goal) !== 'certificate') return 0;
+  return (goal.steps ?? []).reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
 }
 
 /** Append a step to a goal's checklist. */
@@ -125,6 +173,51 @@ export function addStep(state: State, goalId: string, input: AddStepInput): Stat
     createdAt: new Date().toISOString().slice(0, 10),
   };
   const updated: Goal = { ...goal, steps: [...(goal.steps ?? []), step] };
+  return { ...state, goals: state.goals.map(g => g.id === goalId ? updated : g) };
+}
+
+/**
+ * Rewrite one step, in place, where the user is reading it.
+ *
+ * This is the sheet's own editing path — the same shape the Event
+ * Plan's line items use. A step's statement, amount and date are
+ * things the user typed, and they should be fixable on the page they
+ * are read on rather than on a separate screen.
+ *
+ * The step's ID and its tick state are PRESERVED: retyping a step's
+ * wording must not silently reopen it.
+ */
+export function editStep(
+  state: State,
+  goalId: string,
+  stepId: string,
+  patch: Partial<Pick<GoalStep, 'label' | 'amount' | 'dueDate' | 'note'>>
+): State {
+  const goal = get(state, goalId);
+  if (!goal) throw new GoalError(`Goal not found: ${goalId}`);
+  const steps = goal.steps ?? [];
+  if (!steps.some(s => s.id === stepId)) return state;
+
+  const updated: Goal = {
+    ...goal,
+    steps: steps.map(s => {
+      if (s.id !== stepId) return s;
+      const next: GoalStep = { ...s, ...patch };
+      // An emptied amount is an ABSENT amount, not a zero — a step
+      // with no cost has no cost.
+      if (patch.amount !== undefined) {
+        next.amount = patch.amount != null && Number(patch.amount) > 0 ? Number(patch.amount) : undefined;
+      }
+      // An emptied date is an ABSENT date.
+      if (patch.dueDate !== undefined) {
+        next.dueDate = patch.dueDate || undefined;
+      }
+      if (patch.label !== undefined) {
+        next.label = patch.label.trim();
+      }
+      return next;
+    }),
+  };
   return { ...state, goals: state.goals.map(g => g.id === goalId ? updated : g) };
 }
 
@@ -165,6 +258,12 @@ export interface AddGoalInput {
   notes?: string;
   /** The checklist. Optional — a sheet can be written as you go. */
   steps?: Array<{ label: string; amount?: number; dueDate?: string; note?: string }>;
+  /**
+   * The promise's amount. Optional — and it is what decides the
+   * KIND. Fill it in and the goal is a certificate; leave it empty
+   * and it is a sheet.
+   */
+  target?: number;
   /** Optional — the sheet's due date. */
   targetDate?: string;
 }
@@ -190,6 +289,7 @@ export function add(state: State, input: AddGoalInput): State {
     name: input.name.trim(),
     notes: input.notes?.trim() || undefined,
     steps,
+    target: input.target != null && Number(input.target) > 0 ? Number(input.target) : undefined,
     targetDate: input.targetDate || undefined,
     createdAt: todayISO,
   };
@@ -199,20 +299,30 @@ export function add(state: State, input: AddGoalInput): State {
 /**
  * Update a goal's document fields.
  *
- * Only the document's own fields are editable here — name, body and
- * due date. The CHECKLIST is edited through the step operations
- * above, so a step can never be half-edited.
+ * Only the document's own fields are editable here — name, body, due
+ * date and the promise's amount. The CHECKLIST is edited through the
+ * step operations above, so a step can never be half-edited.
+ *
+ * Setting `target` to nothing turns the goal back into a sheet. That
+ * is the whole of the "change the kind" story: the amount IS the
+ * kind, and the amount is a field you can clear.
  */
 export function update(
   state: State,
   id: string,
-  patch: Partial<Pick<Goal, 'name' | 'notes' | 'targetDate'>>
+  patch: Partial<Pick<Goal, 'name' | 'notes' | 'targetDate' | 'target'>>
 ): State {
   return {
     ...state,
     goals: state.goals.map(g => {
       if (g.id !== id) return g;
-      return { ...g, ...patch };
+      const next: Goal = { ...g, ...patch };
+      // An emptied target is an ABSENT target — and an absent target
+      // is what makes the goal a sheet again.
+      if (patch.target !== undefined) {
+        next.target = patch.target != null && Number(patch.target) > 0 ? Number(patch.target) : undefined;
+      }
+      return next;
     }),
   };
 }
@@ -224,24 +334,28 @@ export function remove(state: State, id: string): State {
 /* ---------- migrations ---------- */
 
 /**
- * Migration helper: the DOCUMENT migration.
+ * Migration helper: the TWO-PAPERS migration.
  *
- * A goal used to be a financial instrument — a target, a saved
- * amount and a date. It is now a document with a checklist, and it
- * carries no money of its own. This migration moves every old goal
- * onto the new shape without losing anything the user wrote:
+ * A goal used to be a financial instrument — a target, a saved amount
+ * and a date. It is now one of two kinds of paper, chosen by whether
+ * it has a target. This migration moves every old goal onto the new
+ * shape without losing anything the user wrote:
  *
- *   - `steps` is back-filled with one statement per goal, written
- *     from the old target and date, so a migrated goal still has
- *     something on its sheet. The statement is UNTICKED — the old
- *     goal's progress was money, and that cannot honestly be
- *     translated into "how many of your steps are done".
- *   - the old figure becomes that step's AMOUNT. The sheet's figure
- *     is the sum of its steps' amounts, so the number survives in
- *     the one place it now lives, and the title block still shows
- *     it.
+ *   - the old `target` is KEPT. It is exactly the field that now
+ *     decides which paper the goal is printed on, so a legacy money
+ *     goal arrives as a CERTIFICATE and a legacy note goal arrives as
+ *     a sheet. Stripping it would silently turn every old promise
+ *     into a note.
  *   - the running total and the contribution entries go. A second
  *     ledger would contradict the accounts.
+ *   - a money goal gets NO synthetic step. The target IS the promise
+ *     and the steps are its milestones — a sheet that carried both
+ *     the target and a step saying the same thing would make the
+ *     reader add them up twice.
+ *   - a goal with NO target gets one unticked step written from its
+ *     name and date, so a migrated sheet still has something on its
+ *     schedule. The old goal's progress was money, and that cannot
+ *     honestly be translated into "how many of your steps are done".
  */
 export function migrateGoalsToDocuments(state: State): State {
   let changed = false;
@@ -252,21 +366,22 @@ export function migrateGoalsToDocuments(state: State): State {
     const seed: GoalStep[] = [];
     const legacy = g as Goal & { target?: number; saved?: number; contributions?: unknown[] };
     const target = Number(legacy.target) || 0;
-    if (target > 0) {
+
+    if (target <= 0) {
+      // A NOTE goal — it needs a step, because a sheet with an empty
+      // schedule has nothing to tick.
       seed.push({
         id: uid(),
-        label: `Save ${target.toLocaleString('en-IN')} for ${g.name}`,
+        label: g.name,
         done: false,
-        amount: target,
         dueDate: g.targetDate,
-        note: 'Carried over from your old savings goal.',
         createdAt: g.createdAt,
       });
     }
 
-    // Strip the money fields the document no longer carries.
+    // Strip the money fields the goal no longer carries, but KEEP the
+    // target — it is the promise, and it is what picks the paper.
     const {
-      target: _target,
       saved: _saved,
       contributions: _contributions,
       ...rest
@@ -274,6 +389,7 @@ export function migrateGoalsToDocuments(state: State): State {
 
     return {
       ...rest,
+      target: target > 0 ? target : undefined,
       steps: seed,
       notes: g.notes,
     };

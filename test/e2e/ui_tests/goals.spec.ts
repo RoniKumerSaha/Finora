@@ -1,10 +1,26 @@
 /**
- * goals.spec.ts — FIN-G01 … FIN-G04.
+ * goals.spec.ts — FIN-G01, FIN-G02, FIN-G04.
  *
- * The goals domain: the create / contribute / edit / remove / delete
- * lifecycle, the validation rules and the two terminal states
- * (complete, expired), the pace classification, and the
- * plan-not-ledger boundary (R11).
+ * The goals domain after the 2026-12-04 redesign ("two kinds of
+ * paper"). A goal is EITHER a NOTE (a **sheet**) OR a PROMISE with a
+ * number and a date (a **certificate**), and the kind is DERIVED
+ * from the goal's `target` on every render — there is no stored
+ * `kind`.
+ *
+ *   - FIN-G01 — the SHEET's lifecycle: write it, tick its steps, add
+ *     one, retitle it, close it by hand, reopen it, delete it.
+ *   - FIN-G02 — the CERTIFICATE's validation and its status states:
+ *     what the form refuses, what the certificate's face and ledger
+ *     read, and the open / late / closed statuses.
+ *   - FIN-G04 — the plan-not-ledger boundary (R11): nothing a goal
+ *     does — a milestone's amount, a tick, a close — moves an account
+ *     balance or creates a transaction.
+ *
+ * ⚠️ **FIN-G03 is gone.** The redesign deliberately REMOVED the pace
+ * classification from goals: a goal no longer keeps a saved amount,
+ * so there is nothing to compare against a planned rate, and "Pace:
+ * Ahead" / "Pace: Behind" no longer exist anywhere in the app. The
+ * manual case went with them.
  *
  * Each manual case becomes EXACTLY ONE test, titled with its manual
  * ID and the manual title verbatim. `**Priority:** High` cases carry
@@ -17,7 +33,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { AccountsPage } from '../pages/AccountsPage';
-import { GoalsPage } from '../pages/GoalsPage';
+import { GoalsPage, type GoalKind } from '../pages/GoalsPage';
 import { HomePage } from '../pages/HomePage';
 import { TransactionsPage } from '../pages/TransactionsPage';
 import { ConfirmDialog } from '../pages/component/ConfirmDialog';
@@ -25,15 +41,25 @@ import { Feedback } from '../pages/component/Feedback';
 import { seedState, reseedState } from '../fixtures/app-state';
 import {
   goalLedgerState,
-  goalPaceState,
   goalStatusState,
-  isoToday,
   noGoalsState,
 } from '../fixtures/seed-data';
-import { fmtBDT, requiredPerMonth, today } from '../support/money';
 import goalsJson from '../../data/goals.json' with { type: 'json' };
 
 const data = goalsJson;
+
+/**
+ * Narrow a kind read off the JSON store to the two the app offers.
+ *
+ * The data file carries the kind as a plain string, so the two
+ * legitimate values are checked here rather than cast blindly.
+ */
+function kind(value: string): GoalKind {
+  if (value !== 'sheet' && value !== 'certificate') {
+    throw new Error(`Unknown goal kind in the data store: "${value}"`);
+  }
+  return value;
+}
 
 test.describe('Goals', () => {
   let goals: GoalsPage;
@@ -43,181 +69,174 @@ test.describe('Goals', () => {
   });
 
   // ─────────────────────────────────────────────────────────────────
-  // FIN-G01 — the goal lifecycle
+  // FIN-G01 — the sheet's lifecycle
   // ─────────────────────────────────────────────────────────────────
 
   test('FIN-G01 Goal lifecycle', { tag: '@smoke' }, async ({ page }) => {
     const lifecycle = data.G01_lifecycle;
+    const expected = lifecycle.expected;
     await seedState(page, noGoalsState());
 
-    await test.step('Open Goals and click "+ New goal"', async () => {
+    await test.step('Open Goals and read the empty state', async () => {
       await goals.goto();
+
+      await expect(goals.emptyStateTitle).toHaveText(expected.emptyStateTitle);
+      await expect(goals.emptyStateCta).toBeVisible();
+    });
+
+    await test.step('Click "+ New goal" and pick the Sheet', async () => {
       await goals.emptyStateCta.click();
 
-      await goals.saveButton.waitFor({ state: 'visible' });
+      await goals.submitButton.waitFor({ state: 'visible' });
+
+      // The kind picker opens on the sheet, and the sheet's form has
+      // NO target field — the promise is not on a note's form at all.
+      await expect(goals.sheetKindOption).toHaveAttribute('aria-checked', 'true');
+      await expect(goals.targetInput).toHaveCount(0);
     });
 
-    await test.step(
-      'Enter the name, already saved, target and target date, and save',
-      async () => {
-        await goals.fillForm({
-          name: lifecycle.created.name,
-          alreadySaved: lifecycle.created.alreadySaved,
-          target: lifecycle.created.target,
-          targetDate: lifecycle.created.targetDate,
-        });
-        await goals.saveButton.click();
+    await test.step('Write the sheet and save it', async () => {
+      await goals.fillForm({
+        kind: kind(lifecycle.kind),
+        title: lifecycle.created.title,
+        notes: lifecycle.created.notes,
+        dueDate: lifecycle.created.dueDate,
+        steps: lifecycle.created.steps.map(s => ({ statement: s.statement })),
+      });
 
-        await expect(page).toHaveURL(/#\/goals$/);
-      },
-    );
+      // The submit names the paper it is about to write.
+      await expect(goals.submitButton).toHaveText(expected.submitLabel);
 
-    await test.step('Read the goal card', async () => {
-      const card = goals.card(lifecycle.created.name);
+      await goals.submitButton.click();
+
+      await expect(page).toHaveURL(/#\/goals$/);
+    });
+
+    await test.step('Read the card', async () => {
+      const card = goals.sheetCard(lifecycle.created.title);
       await expect(card).toBeVisible();
 
-      // The receipt states each fact on its own line — TARGET
-      // "৳ 50,000", SAVED "৳ 10,000", DUE "30 Jun 2027".
-      await expect(goals.cardTargetValue(lifecycle.created.name)).toHaveText(
-        lifecycle.expected.cardTarget,
+      await expect(goals.sheetCardTitle(lifecycle.created.title)).toHaveText(
+        expected.cardTitle,
       );
-      await expect(goals.cardSavedValue(lifecycle.created.name)).toHaveText(
-        lifecycle.expected.cardSaved,
+      await expect(goals.sheetCardDueLine(lifecycle.created.title)).toHaveText(
+        expected.cardDueLine,
       );
-      await expect(goals.cardDueValue(lifecycle.created.name)).toHaveText(
-        lifecycle.expected.cardDate,
+      await expect(goals.sheetCardStamp(lifecycle.created.title)).toHaveText(
+        expected.cardStamp,
       );
-
-      // The PROGRESS figure reads 20%.
-      await expect(goals.progressBar(lifecycle.created.name)).toHaveAttribute(
-        'aria-valuenow',
-        '20',
+      await expect(goals.sheetCardCount(lifecycle.created.title)).toHaveText(
+        expected.cardCount,
       );
 
-      // The receipt's total — "Still needed" ৳ 40,000.
-      await expect(goals.remainingLine(lifecycle.created.name)).toBeVisible();
-      await expect(goals.totalValue(lifecycle.created.name)).toHaveText(
-        lifecycle.expected.cardRemaining,
+      // The scale carries one cell per step.
+      await expect(goals.sheetCardScale(lifecycle.created.title)).toHaveCount(
+        expected.cardScaleCells,
       );
-
-      // The per-month figure is DERIVED from the deadline, so it
-      // moves with the calendar — the expectation is computed with
-      // the app's own rule rather than frozen.
-      const remaining = 50000 - 10000;
-      const perMonth = requiredPerMonth(remaining, lifecycle.created.targetDate, today());
-      await expect(goals.perMonthLine(lifecycle.created.name)).toContainText(
-        fmtBDT(perMonth),
-      );
-      await expect(goals.perMonthLine(lifecycle.created.name)).toContainText('/mo');
     });
 
-    await test.step('Open the goal and click "+ Add a contribution"', async () => {
-      await goals.openGoal(lifecycle.created.name);
-      await goals.addContributionButton.click();
+    await test.step('Open the sheet and read its schedule', async () => {
+      await goals.openGoal(lifecycle.created.title);
 
-      await goals.contributionDialog.waitFor({ state: 'visible' });
-    });
+      await expect(goals.sheetTitle).toHaveText(expected.detailTitle);
+      await expect(goals.sheetStamp).toHaveText(expected.detailStamp);
+      await expect(goals.sheetLegendLabel).toHaveText(expected.legendLabel);
+      await expect(goals.sheetLegendValue).toHaveText(expected.legendValue);
 
-    await test.step('Read the contribution modal', async () => {
-      await expect(goals.contributionDialogTitle).toHaveText(
-        lifecycle.expected.contributionModalTitle,
+      // The schedule says what is left to do.
+      await expect(goals.sheetScheduleHeading).toHaveText(
+        expected.scheduleHeading,
       );
-      await expect(goals.contributionDialogSubLine).toHaveText(
-        lifecycle.expected.contributionModalSubLine,
+      await expect(goals.sheetScheduleRemaining).toHaveText(
+        expected.scheduleRemaining,
       );
 
-      // The three fields.
-      await expect(goals.contributionAmountInput).toBeVisible();
-      await expect(goals.contributionDateInput).toBeVisible();
-      await expect(goals.contributionNoteInput).toBeVisible();
+      await expect(goals.sheetSteps).toHaveCount(
+        lifecycle.created.steps.length,
+      );
     });
 
-    await test.step('Escape closes the modal without recording', async () => {
-      await page.keyboard.press('Escape');
-      await goals.contributionDialog.waitFor({ state: 'detached' });
+    await test.step('Tick the first step', async () => {
+      const first = lifecycle.created.steps[0].statement;
+      await goals.stepTick(first).click();
 
-      // Nothing was recorded — the saved figure is unchanged.
-      await expect(goals.savedSoFarValue).toHaveText(lifecycle.expected.cardSaved);
+      await expect(goals.sheetLegendValue).toHaveText(expected.tickedLegendValue);
+      await expect(goals.stepTick(first)).toHaveAttribute('aria-checked', 'true');
     });
 
-    await test.step('A backdrop click also closes it without recording', async () => {
-      await goals.addContributionButton.click();
-      await goals.contributionDialog.waitFor({ state: 'visible' });
+    await test.step('Add a step to the schedule', async () => {
+      await goals.addStep(lifecycle.addedStep.statement);
 
-      // The backdrop is a `<button aria-label="Close dialog">` that
-      // sits BEHIND the modal card, so its own centre is covered —
-      // the click has to land on the exposed strip at the corner.
-      // `clickModalBackdrop` does exactly that.
-      await goals.clickModalBackdrop(goals.contributionDialog);
-
-      await goals.contributionDialog.waitFor({ state: 'detached' });
-      await expect(goals.savedSoFarValue).toHaveText(lifecycle.expected.cardSaved);
+      await expect(goals.sheetSteps).toHaveCount(
+        lifecycle.created.steps.length + 1,
+      );
+      await expect(
+        goals.stepStatement(lifecycle.addedStep.statement),
+      ).toHaveValue(lifecycle.addedStep.statement);
     });
 
-    await test.step(
-      'Enter 5000 with the note "December saving" and save',
-      async () => {
-        await goals.addContributionButton.click();
-        await goals.contributionDialog.waitFor({ state: 'visible' });
-        await goals.contributionAmountInput.fill(lifecycle.contribution.amount);
-        await goals.contributionNoteInput.fill(lifecycle.contribution.note);
-        await goals.submitContributionButton.click();
+    await test.step('Read the card again — the count has moved', async () => {
+      await goals.goto();
 
-        await goals.contributionDialog.waitFor({ state: 'detached' });
-      },
-    );
-
-    await test.step('Read the contribution banner', async () => {
-      const feedback = new Feedback(page);
-      await feedback.expectBannerText(lifecycle.expected.contributionBanner);
-      await feedback.expectBannerText(lifecycle.expected.contributionBannerBody);
-      await feedback.expectBannerText(lifecycle.expected.contributionBannerFix);
+      await expect(goals.sheetCardCount(lifecycle.created.title)).toHaveText(
+        expected.tickedCount,
+      );
     });
-    await test.step('Open the goal, change the target to 60000, and save', async () => {
-      await goals.openEditForm();
-      await goals.targetAmountInput.fill(lifecycle.edited.target);
+
+    await test.step('Open the sheet and change its title', async () => {
+      await goals.openGoal(lifecycle.created.title);
+      await goals.editButton.click();
+
+      await goals.saveChangesButton.waitFor({ state: 'visible' });
+      await goals.titleInput.fill(lifecycle.edited.title);
       await goals.saveChangesButton.click();
 
-      await expect(goals.targetValue).toHaveText(fmtBDT(60000));
-    });
+      await expect(goals.sheetTitle).toHaveText(expected.editedTitle);
 
-    await test.step('Read the "Goal updated" banner and the amber note', async () => {
       const feedback = new Feedback(page);
-      await feedback.expectBannerText(lifecycle.expected.updateToast);
-      // The amber note is on the edit FORM, so it is read while the
-      // form is open — it is the form's own warning.
-      await goals.openEditForm();
-      await expect(goals.editHeadsUpWarning).toBeVisible();
-      await expect(goals.editHeadsUpWarning).toContainText(
-        lifecycle.expected.updateWarning,
-      );
-      await goals.cancelEditButton.click();
+      await feedback.expectBannerText(expected.updateToast);
+      await feedback.expectBannerText(expected.updateToastBody);
+      await feedback.expectBannerText(expected.updateToastFix);
     });
 
-    await test.step('Remove the contribution', async () => {
-      await goals.removeContributionButton.first().click();
+    await test.step('Close the sheet by hand', async () => {
+      await goals.markDoneButton.click();
 
       const dialog = new ConfirmDialog(page);
-      await expect(dialog.heading).toHaveText(lifecycle.expected.removeConfirm);
-      await dialog.confirm('Remove');
+      await expect(dialog.heading).toHaveText(expected.closeConfirm);
+      await dialog.confirm(expected.closeConfirmLabel);
+
+      // The stamp reads "Closed" — the paper is stamped as done.
+      await expect(goals.sheetStamp).toHaveText(expected.closedStamp);
+
+      const feedback = new Feedback(page);
+      await feedback.expectBannerText(expected.closeToast);
+      await feedback.expectBannerText(expected.closeToastBody);
+      await feedback.expectBannerText(expected.closeToastFix);
     });
 
-    await test.step('Read the "Contribution removed" banner', async () => {
+    await test.step('Reopen it', async () => {
+      await goals.reopenButton.click();
+
+      await expect(goals.sheetStamp).toHaveText(expected.detailStamp);
+
       const feedback = new Feedback(page);
-      await feedback.expectBannerText(lifecycle.expected.removeToast);
+      await feedback.expectBannerText(expected.reopenToast);
+      await feedback.expectBannerText(expected.reopenToastBody);
     });
-    await test.step('Delete the goal', async () => {
+
+    await test.step('Delete the sheet', async () => {
       await goals.deleteButton.click();
 
       const dialog = new ConfirmDialog(page);
-      await expect(dialog.heading).toHaveText(lifecycle.expected.deleteConfirm);
-      await dialog.confirm('Delete goal');
+      await expect(dialog.heading).toHaveText(expected.deleteConfirm);
+      await dialog.confirm(expected.deleteConfirmLabel);
 
       await expect(page).toHaveURL(/#\/goals$/);
-      await expect(goals.card(lifecycle.created.name)).toHaveCount(0);
+      await expect(goals.card(lifecycle.edited.title)).toHaveCount(0);
     });
 
-    await test.step('Read the "Goal deleted" banner', async () => {
+    await test.step('Read the "Sheet deleted" banner', async () => {
       // The banner is raised by the delete and the screen then
       // navigates away, so its 3 s lifetime starts at the click — it
       // can be GONE by the time a later step looks for it. The
@@ -225,218 +244,257 @@ test.describe('Goals', () => {
       // banner appears, rather than failing with a bare
       // "element(s) not found".
       const feedback = new Feedback(page);
-      await expect(feedback.banner).toContainText(lifecycle.expected.deleteToast, {
+      await expect(feedback.banner).toContainText(expected.deleteToast, {
         timeout: 5_000,
       });
-      await expect(feedback.banner).toContainText(lifecycle.expected.deleteToastBody);
+      await expect(feedback.banner).toContainText(expected.deleteToastBody);
+      await expect(feedback.banner).toContainText(expected.deleteToastFix);
     });
   });
 
   // ─────────────────────────────────────────────────────────────────
-  // FIN-G02 — validation and the two status states
+  // FIN-G02 — the certificate's validation and the status states
   // ─────────────────────────────────────────────────────────────────
 
   test('FIN-G02 Goal validation and status states', { tag: '@smoke' }, async ({ page }) => {
     const validation = data.G02_validation;
+    const certificate = validation.certificate;
+    const expected = validation.expected;
     await seedState(page, noGoalsState());
 
-    await test.step('Open the Add goal form', async () => {
+    await test.step('Open the Add goal form and pick the Certificate', async () => {
       await goals.gotoAdd();
+
+      await goals.certificateKindOption.click();
+
+      // A certificate's form carries the target field; a sheet's does
+      // not. The picker decides it.
+      await expect(goals.certificateKindOption).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+      await expect(goals.targetInput).toBeVisible();
     });
 
-    await test.step('Leave Name empty and try to save', async () => {
-      await goals.fillForm({
-        name: '',
-        alreadySaved: '0',
-        target: '50000',
-        targetDate: '2027-06-30',
-      });
+    await test.step('Leave the title empty and try to save', async () => {
+      await goals.titleInput.fill('');
 
       // The save is disabled.
-      await expect(goals.saveButton).toBeDisabled();
+      await expect(goals.submitButton).toBeDisabled();
 
       // Bypassing it raises the banner — the same thing the manual
       // case reaches through devtools.
-      await goals.saveButton.evaluate((button: HTMLButtonElement) => {
+      await goals.submitButton.evaluate((button: HTMLButtonElement) => {
         button.removeAttribute('disabled');
       });
-      await goals.saveButton.click();
+      await goals.submitButton.click();
 
       const feedback = new Feedback(page);
-      await feedback.expectBannerText(validation.nameRequired.banner.what);
-      await feedback.expectBannerText(validation.nameRequired.banner.why);
-      await feedback.expectBannerText(validation.nameRequired.banner.fix);
-    });
-    await test.step('Enter 0 as the Target, then -1', async () => {
-      await goals.nameInput.fill('Validation goal');
-
-      for (const target of ['0', '-1']) {
-        await goals.targetAmountInput.fill(target);
-
-        // The inline error appears.
-        await expect(goals.fieldError('Target amount')).toHaveText(
-          validation.targetError,
-        );
-        await expect(goals.saveButton).toBeDisabled();
-      }
+      await feedback.expectBannerText(validation.titleRequired.banner.what);
+      await feedback.expectBannerText(validation.titleRequired.banner.why);
+      await feedback.expectBannerText(validation.titleRequired.banner.fix);
     });
 
-    await test.step('Leave Already saved empty', async () => {
-      await goals.targetAmountInput.fill('50000');
-      await goals.alreadySavedInput.fill('');
+    await test.step('Enter 0 as the target and try to save', async () => {
+      await goals.titleInput.fill(certificate.title);
+      await goals.targetInput.fill(validation.invalidTarget);
 
-      // The inline error appears — an empty "Already saved" is
-      // invalid, so the field is effectively required.
-      await expect(goals.fieldError('Already saved')).toHaveText(
-        validation.alreadySavedError,
-      );
-      await expect(goals.saveButton).toBeDisabled();
-    });
+      // The save is disabled — a certificate promises a figure, and
+      // zero is not one.
+      await expect(goals.submitButton).toBeDisabled();
 
-    await test.step('Leave Target date empty and try to save', async () => {
-      await goals.alreadySavedInput.fill('0');
-      await goals.targetDateInput.fill('');
-
-      // The save is disabled.
-      await expect(goals.saveButton).toBeDisabled();
-
-      // Bypassing it raises the banner.
-      await goals.saveButton.evaluate((button: HTMLButtonElement) => {
+      await goals.submitButton.evaluate((button: HTMLButtonElement) => {
         button.removeAttribute('disabled');
       });
-      await goals.saveButton.click();
+      await goals.submitButton.click();
 
       const feedback = new Feedback(page);
-      await feedback.expectBannerText(validation.dateRequired.banner.what);
-      await feedback.expectBannerText(validation.dateRequired.banner.why);
-      await feedback.expectBannerText(validation.dateRequired.banner.fix);
+      await feedback.expectBannerText(validation.targetRequired.banner.what);
+      await feedback.expectBannerText(validation.targetRequired.banner.why);
+      await feedback.expectBannerText(validation.targetRequired.banner.fix);
     });
-    await test.step('Enter a target date in the past and save', async () => {
+
+    await test.step('Give a milestone an amount of 0', async () => {
+      await goals.targetInput.fill(certificate.target);
+      await goals.draftStatement(0).fill(certificate.milestones[0].statement);
+      await goals.draftAmount(0).fill(validation.invalidMilestoneAmount);
+
+      await expect(goals.submitButton).toBeDisabled();
+
+      await goals.submitButton.evaluate((button: HTMLButtonElement) => {
+        button.removeAttribute('disabled');
+      });
+      await goals.submitButton.click();
+
+      const feedback = new Feedback(page);
+      await feedback.expectBannerText(validation.amountRequired.banner.what);
+      await feedback.expectBannerText(validation.amountRequired.banner.why);
+      await feedback.expectBannerText(validation.amountRequired.banner.fix);
+    });
+
+    await test.step('Write the certificate and save it', async () => {
       await goals.fillForm({
-        name: 'Past date goal',
-        alreadySaved: '0',
-        target: '50000',
-        targetDate: validation.pastDate,
+        kind: kind(validation.kind),
+        title: certificate.title,
+        target: certificate.target,
+        notes: certificate.notes,
+        dueDate: certificate.dueDate,
+        steps: certificate.milestones.map(m => ({
+          statement: m.statement,
+          amount: m.amount,
+        })),
       });
-      await goals.saveButton.click();
 
-      // The goal is ACCEPTED — no date validation exists, even
-      // though the error copy promises "Pick a date in the future".
+      await expect(goals.submitButton).toHaveText(expected.submitLabel);
+
+      await goals.submitButton.click();
+
       await expect(page).toHaveURL(/#\/goals$/);
-      await expect(goals.card('Past date goal')).toBeVisible();
     });
 
-    await test.step('Create a goal, then contribute until the target is reached', async () => {
+    await test.step('Read the certificate card', async () => {
+      const card = goals.certificateCard(certificate.title);
+      await expect(card).toBeVisible();
+
+      await expect(goals.certificateCardTitle(certificate.title)).toHaveText(
+        expected.cardTitle,
+      );
+      // The face states the promise — "৳300,000".
+      await expect(goals.certificateCardAmount(certificate.title)).toHaveText(
+        expected.cardAmount,
+      );
+      await expect(goals.certificateCardDeadline(certificate.title)).toHaveText(
+        expected.cardDeadline,
+      );
+      await expect(
+        goals.certificateCardDeadlineLabel(certificate.title),
+      ).toHaveText(expected.cardDeadlineLabel);
+      await expect(goals.certificateCardStatus(certificate.title)).toHaveText(
+        expected.cardStatus,
+      );
+      await expect(goals.certificateCardCount(certificate.title)).toHaveText(
+        expected.cardCount,
+      );
+    });
+
+    await test.step('Open the certificate and read its face and ledger', async () => {
+      await goals.openGoal(certificate.title);
+
+      await expect(goals.certificateStatus).toHaveText(expected.detailStatus);
+
+      // The face names the promise and states it.
+      await expect(goals.certificatePromiseLabel).toHaveText(
+        expected.promiseLabel,
+      );
+      await expect(goals.certificateAmount).toHaveText(expected.cardAmount);
+
+      // The ledger names the milestones and counts them.
+      await expect(goals.certificateLedgerHeading).toHaveText(
+        expected.ledgerHeading,
+      );
+      await expect(goals.certificateLedgerCount).toHaveText(
+        expected.ledgerCount,
+      );
+      await expect(goals.certificateTally).toHaveText(expected.tally);
+      await expect(goals.certificateLines).toHaveCount(
+        certificate.milestones.length,
+      );
+
+      // The first milestone is the one that opens the promise.
+      await expect(goals.milestonePositionLabel(0)).toHaveText(
+        expected.milestoneLabel,
+      );
+    });
+
+    await test.step('Read the first milestone\'s amount, and the one with none', async () => {
+      // A milestone that carries an amount states it…
+      await expect(
+        goals.milestoneAmountButton(certificate.milestones[0].statement),
+      ).toHaveText(expected.firstMilestoneAmount);
+
+      // …and a milestone with no amount of its own shows a dash, not
+      // a bare ৳.
+      await expect(
+        goals.milestoneAmountButton(certificate.milestones[2].statement),
+      ).toHaveText(expected.noAmountMilestone);
+    });
+
+    await test.step('Tick the first milestone', async () => {
+      const first = certificate.milestones[0].statement;
+      await goals.milestoneTick(first).click();
+
+      await expect(goals.certificateLedgerCount).toHaveText(
+        expected.tickedLedgerCount,
+      );
+      await expect(goals.milestoneTick(first)).toHaveAttribute(
+        'aria-checked',
+        'true',
+      );
+    });
+
+    await test.step('Edit the first milestone\'s amount', async () => {
+      const first = certificate.milestones[0].statement;
+
+      // The amount at rest is a BUTTON — clicking it opens the row
+      // for editing and puts the caret in the field.
+      await goals.milestoneAmountButton(first).click();
+
+      const field = goals.milestoneAmountInput(first);
+      await field.waitFor({ state: 'visible' });
+      await field.fill(certificate.editedMilestoneAmount);
+
+      // The figure at rest reads the new amount.
+      await expect(goals.milestoneAmountButton(first)).toHaveText(
+        expected.editedAmount,
+      );
+    });
+
+    await test.step('Read the status states', async () => {
       // The seed lands on the NEXT load — an init script only runs
-      // on a navigation, and the page is already on the add form.
+      // on a navigation, and the page is already on the certificate.
       await reseedState(page, goalStatusState());
 
       await goals.goto();
 
-      // The card reads "Goal reached. Nice."
-      await expect(goals.reachedLine(validation.reached.name)).toContainText(
-        validation.reached.cardText,
-      );
+      const statuses = data.G03_statusStates;
 
-      await goals.openGoal(validation.reached.name);
+      // A sheet whose every step is ticked is CLOSED.
+      await expect(
+        goals.sheetCardStamp(statuses.closed.title),
+      ).toHaveText(statuses.expected.closedStamp);
 
-      // The detail screen reads
-      // "Goal reached. ৳ 50,000 saved · target ৳ 50,000".
-      await expect(goals.goalReachedDetail).toHaveText(validation.reached.detailText);
+      // A certificate whose deadline has passed and whose work is
+      // still open is LATE.
+      await expect(
+        goals.certificateCardStatus(statuses.late.title),
+      ).toHaveText(statuses.expected.lateCertificateStatus);
+    });
 
-      // "+ Add a contribution" is hidden.
-      await expect(goals.addContributionButton).toHaveCount(0);
+    await test.step('Read the closed sheet\'s own status and count', async () => {
+      const statuses = data.G03_statusStates;
+      await goals.openGoal(statuses.closed.title);
 
-      // "Required per month" reads "— done —".
-      await expect(goals.requiredPerMonthValue).toHaveText(
-        validation.reached.requiredPerMonth,
+      await expect(goals.sheetStamp).toHaveText(statuses.expected.closedStatus);
+      await expect(goals.sheetLegendValue).toHaveText(
+        statuses.expected.closedLegendValue,
       );
     });
 
-    await test.step('Create a second goal whose target date has passed', async () => {
-      await goals.goto();
-      const card = goals.card(validation.expired.name);
-      await expect(card).toBeVisible();
+    await test.step('Read the late certificate\'s own status line', async () => {
+      const statuses = data.G03_statusStates;
+      await goals.openGoal(statuses.late.title);
 
-      // The receipt's footnote reads "Overdue — no monthly plan" —
-      // an expired goal has no finite per-month requirement, so the
-      // footnote says so INSTEAD of a per-month figure. The stamp
-      // at the top-right reads "Overdue" too.
-      await expect(goals.overdueLine(validation.expired.name)).toHaveText(
-        validation.expired.pace,
-      );
-      await expect(goals.stamp(validation.expired.name)).toHaveText(
-        validation.expired.stamp,
-      );
-      await expect(goals.paceLine(validation.expired.name)).toHaveCount(0);
-
-      await goals.openGoal(validation.expired.name);
-
-      // The detail screen reads
-      // "Target date passed. Either extend it or close the goal."
-      await expect(goals.goalExpiredBanner).toHaveText(validation.expired.detailText);
-
-      // "Required per month" reads "— past due —".
-      await expect(goals.requiredPerMonthValue).toHaveText(
-        validation.expired.requiredPerMonth,
+      await expect(goals.certificateStatus).toHaveText(
+        statuses.expected.lateStatus,
       );
     });
   });
 
   // ─────────────────────────────────────────────────────────────────
-  // FIN-G03 — the pace classification
+  // FIN-G04 — a goal never moves a balance
   // ─────────────────────────────────────────────────────────────────
 
-  test('FIN-G03 Goal pace — ahead, on track and behind', async ({ page }) => {
-    const pace = data.G03_pace;
-    await seedState(page, goalPaceState());
-
-    await test.step('Open Goals and read both cards', async () => {
-      await goals.goto();
-
-      await expect(goals.card(pace.ahead.name)).toBeVisible();
-      await expect(goals.card(pace.behind.name)).toBeVisible();
-    });
-
-    await test.step('Read the pace line on each card', async () => {
-      await expect(goals.paceLine(pace.ahead.name)).toContainText(pace.expected.aheadPace);
-      await expect(goals.paceLine(pace.behind.name)).toContainText(pace.expected.behindPace);
-    });
-
-    await test.step('Read the PROGRESS figure on each card', async () => {
-      await expect(goals.percentChip(pace.ahead.name)).toHaveText(
-        pace.expected.aheadPercent,
-      );
-      await expect(goals.percentChip(pace.ahead.name)).toHaveAttribute(
-        'title',
-        pace.expected.aheadChipTitle,
-      );
-
-      await expect(goals.percentChip(pace.behind.name)).toHaveText(
-        pace.expected.behindPercent,
-      );
-      await expect(goals.percentChip(pace.behind.name)).toHaveAttribute(
-        'title',
-        pace.expected.behindChipTitle,
-      );
-    });
-
-    await test.step('Open a goal that is neither complete nor expired and read its progress figure', async () => {
-      await goals.openGoal(pace.ahead.name);
-
-      // The detail screen reports the same percentage — the pace
-      // itself is a card-only affordance, so the card is the place
-      // the "Pace:" word lives.
-      await expect(goals.percentComplete).toContainText(pace.expected.aheadPercent);
-      await expect(goals.paceLine(pace.ahead.name)).toHaveCount(0);
-    });
-  });
-
-  // ─────────────────────────────────────────────────────────────────
-  // FIN-G04 — a contribution never moves a balance
-  // ─────────────────────────────────────────────────────────────────
-
-  test('FIN-G04 A goal contribution never moves an account balance', { tag: '@smoke' }, async ({ page }) => {
+  test('FIN-G04 A goal never moves an account balance', { tag: '@smoke' }, async ({ page }) => {
     const ledger = data.G04_noLedgerEffect;
     await seedState(page, goalLedgerState());
 
@@ -444,7 +502,7 @@ test.describe('Goals', () => {
     const transactions = new TransactionsPage(page);
     const home = new HomePage(page);
 
-    // The Home Cash figure, read before the contribution, so the
+    // The Home Cash figure, read before the goal is written, so the
     // after-read can assert it did not move.
     let cashBefore = '';
 
@@ -455,42 +513,52 @@ test.describe('Goals', () => {
       );
     });
 
-    await test.step('Read the Home status bar BEFORE the contribution', async () => {
+    await test.step('Read the Home status bar BEFORE the goal', async () => {
       await home.goto();
 
       // The Cash figure is the sum of every account balance — this is
-      // the value the contribution must not move.
-      //
-      // (The "This month" card this case used to read was removed on
-      // 2026-11-24, Variant H — The board.)
+      // the value the goal must not move.
       cashBefore = (await home.stripValue('Cash').innerText()).trim();
     });
 
-    await test.step('Create a goal with target 50000 and contribute 5000 to it', async () => {
+    await test.step('Write a certificate with a milestone that carries an amount', async () => {
       await goals.goto();
       await goals.emptyStateCta.click();
 
       await goals.fillForm({
-        name: 'Contribution goal',
-        alreadySaved: '0',
+        kind: 'certificate',
+        title: ledger.title,
         target: ledger.target,
-        targetDate: '2027-06-30',
+        steps: [
+          {
+            statement: ledger.milestone.statement,
+            amount: ledger.milestone.amount,
+          },
+        ],
       });
-      await goals.saveButton.click();
+      await goals.submitButton.click();
 
       await expect(page).toHaveURL(/#\/goals$/);
+    });
 
-      await goals.openGoal('Contribution goal');
-      await goals.contribute({
-        amount: ledger.contribution,
-        date: isoToday(),
-      });
+    await test.step('Tick the milestone and close the paper', async () => {
+      await goals.openGoal(ledger.title);
+
+      await goals.milestoneTick(ledger.milestone.statement).click();
+
+      const dialog = new ConfirmDialog(page);
+      await goals.markDoneButton.click();
+      await dialog.confirm(ledger.expected.closeConfirmLabel);
+
+      await expect(goals.certificateStatus).toHaveText(
+        ledger.expected.closedStatus,
+      );
     });
 
     await test.step('Read the balance of Cash on Accounts again', async () => {
       await accounts.goto();
 
-      // The balance is UNCHANGED — a contribution is a plan entry.
+      // The balance is UNCHANGED — a goal is a plan entry.
       await expect(accounts.balanceValue(ledger.accountName)).toHaveText(
         ledger.expected.balanceAfter,
       );
@@ -499,24 +567,16 @@ test.describe('Goals', () => {
     await test.step('Read the Transactions list', async () => {
       await transactions.goto();
 
-      // The list is EMPTY — a contribution creates no transaction.
+      // The list is EMPTY — a goal creates no transaction.
       await expect(transactions.rows).toHaveCount(0);
     });
 
     await test.step('Read the Home status bar', async () => {
       await home.goto();
 
-      // A contribution is plan data, not a transaction — so the
-      // account balance the Cash figure is built from is unchanged.
+      // A goal is plan data, not a transaction — so the account
+      // balance the Cash figure is built from is unchanged.
       await expect(home.stripValue('Cash')).toHaveText(cashBefore);
-    });
-
-    await test.step('The goal\'s own saved figure does rise', async () => {
-      await goals.goto();
-      await goals.openGoal('Contribution goal');
-
-      // The contribution IS recorded — as plan data only.
-      await expect(goals.savedSoFarValue).toHaveText(ledger.expected.savedAfter);
     });
   });
 });

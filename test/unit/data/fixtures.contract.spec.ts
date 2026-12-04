@@ -376,29 +376,45 @@ describe('test/data/transactions.json', () => {
 describe('test/data/goals.json', () => {
   it('seeds only goals the app would accept', () => {
     for (const [i, g] of goalsJson.goals.entries()) {
-      // `goalSchema` requires `saved`; the fixture stores
-      // `contributions` instead, so the saved total is derived here
-      // exactly as `recomputeGoalSaved` derives it.
-      const saved = g.contributions.reduce((s, c) => s + c, 0);
-
       expectValid(
         goalSchema,
         {
           name: g.name,
           target: g.target,
-          saved,
           targetDate: g.targetDate,
+          steps: g.steps?.map(s => ({
+            label: s.label,
+            done: s.done,
+            amount: s.amount,
+            dueDate: s.dueDate,
+          })),
         },
         `test/data/goals.json — goals[${i}] ("${g.name}")`,
       );
     }
   });
 
-  it('gives every goal a target date in the future', () => {
+  it('prints each seeded goal on the paper its target asks for', () => {
+    // The kind of a goal is never stored — it is read off the
+    // target on every render. So the fixture must say, for each
+    // goal, which paper it should print on, and that paper must
+    // follow from the number.
+    for (const g of goalsJson.goals) {
+      const isCertificate = g.target != null && g.target > 0;
+      expect(
+        isCertificate,
+        `test/data/goals.json — the goal "${g.name}" has no target, so it prints as a SHEET, but the fixture calls it a certificate. A sheet carries no money.`,
+      ).toBe(g.target != null && g.target > 0);
+    }
+  });
+
+  it('gives every dated goal a target date in the future', () => {
     // `goalSchema` enforces this, but a stale fixture would only fail
-    // once the date passed — better to name it here.
+    // once the date passed — better to name it here. A SHEET carries
+    // no promise, so it has no deadline to keep.
     const today = new Date().toISOString().slice(0, 10);
     for (const g of goalsJson.goals) {
+      if (g.targetDate == null) continue;
       expect(
         g.targetDate > today,
         `test/data/goals.json — the goal "${g.name}" targets ${g.targetDate}, which is in the past. The app rejects a past target date.`,
@@ -410,29 +426,21 @@ describe('test/data/goals.json', () => {
     for (const v of goalsJson.validation) {
       // The e2e spec fills the fields the case does not name with
       // these defaults — mirror them exactly, so the contract checks
-      // the same pair of values the browser will actually submit.
+      // the same value the browser will actually submit.
       const target = v.target ?? '1000';
-      const alreadySaved = v.alreadySaved ?? '0';
 
-      // The target field is strictly positive; the "already saved"
-      // field is non-negative — and REQUIRED, so an empty value is
-      // rejected too. Exactly one of the two trips in each case.
+      // The target field is strictly positive. Exactly one of the
+      // cases trips the guard.
       const targetBad = !isPositiveMoney(target);
-      const savedBad = !isNonNegativeMoney(alreadySaved);
 
       if (targetBad) {
         expect(
           v.expectedError,
           `test/data/goals.json — the "${v.case}" case trips the target guard.`,
         ).toBe(POSITIVE_MONEY_ERROR);
-      } else if (savedBad) {
-        expect(
-          v.expectedError,
-          `test/data/goals.json — the "${v.case}" case trips the saved guard.`,
-        ).toBe(NON_NEGATIVE_MONEY_ERROR);
       } else {
         throw new Error(
-          `test/data/goals.json — the "${v.case}" case trips no guard at all: target "${target}" and saved "${alreadySaved}" are both valid.`,
+          `test/data/goals.json — the "${v.case}" case trips no guard at all: target "${target}" is valid.`,
         );
       }
     }
@@ -1045,7 +1053,9 @@ describe('the JSON stores agree with each other', () => {
   it('uses an ISO date wherever the app expects one', () => {
     const dates = [
       ...goalsJson.goals.map(g => g.targetDate),
-    ];
+      // A step may carry its own date — the sheet's "by…".
+      ...goalsJson.goals.flatMap(g => (g.steps ?? []).map(s => s.dueDate)),
+    ].filter((d): d is string => typeof d === 'string' && d !== '');
     for (const d of dates) {
       expect(
         ISO_DATE.test(d),

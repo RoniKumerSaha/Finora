@@ -120,15 +120,18 @@ export function seedDemo(state: State): State {
 
   // ---------- goals ----------
   //
-  // Goals are DOCUMENTS (2026-12-03 redesign), not savings pots. A
-  // goal is a title, an optional plan body, and a schedule of steps
-  // you tick off.
+  // Goals print TWO kinds of paper (2026-12-04 redesign): a NOTE
+  // (a sheet) or a PROMISE with a number and a date (a certificate).
   //
-  // A goal stores NO figure of its own. The figure on the sheet is
-  // the SUM of its steps' amounts, so a step that costs something
-  // carries the number and the sheet totals it. The seed deliberately
-  // mixes both kinds so the grid shows the range — some steps carry a
-  // ৳, most do not, and one sheet is closed.
+  // The kind is NEVER chosen. It is read off the `target` field on
+  // every render: a target makes it a certificate, no target makes
+  // it a sheet. So the seed simply SETS A TARGET on some goals and
+  // leaves it off the others — which is exactly what a user does.
+  //
+  // The seed deliberately mixes both kinds so the grid shows the
+  // range: some goals are certificates with milestones carrying
+  // ৳, some are plain notes whose steps carry no money at all, and
+  // one sheet is closed.
   const goalEmergencyId  = uid();
   const goalLaptopId     = uid();
   const goalVacationId   = uid();
@@ -141,6 +144,9 @@ export function seedDemo(state: State): State {
       id: goalEmergencyId,
       name: 'Emergency fund (6 months)',
       notes: 'Six months of expenses, sitting in a savings account where I cannot touch it.',
+      // A target makes this a CERTIFICATE — a promise with an amount
+      // and a deadline. The steps are its milestones.
+      target: 300000,
       targetDate: dateOffset(365),
       createdAt: dateOffset(-700),
       steps: [
@@ -155,6 +161,7 @@ export function seedDemo(state: State): State {
       id: goalLaptopId,
       name: 'New laptop',
       notes: 'The current one cannot run the design work any more.',
+      target: 120000,
       targetDate: dateOffset(180),
       createdAt: dateOffset(-540),
       steps: [
@@ -168,11 +175,14 @@ export function seedDemo(state: State): State {
       id: goalVacationId,
       name: 'Cox’s Bazar trip',
       notes: 'Five days away with Sumi, in the last week of the year.',
+      // No target — this is a SHEET. A note carries no money at all,
+      // so its steps carry no ৳ either: a step on a sheet is a
+      // thing to DO, not a thing to buy.
       createdAt: dateOffset(-480),
       steps: [
         { id: uid(), label: 'Pick the dates', done: true, createdAt: dateOffset(-480), doneAt: dateOffset(-460) },
-        { id: uid(), label: 'Book the bus', done: false, amount: 4500, createdAt: dateOffset(-460) },
-        { id: uid(), label: 'Find a room near the beach', done: false, amount: 18000, createdAt: dateOffset(-460) },
+        { id: uid(), label: 'Book the bus', done: false, createdAt: dateOffset(-460) },
+        { id: uid(), label: 'Find a room near the beach', done: false, createdAt: dateOffset(-460) },
         { id: uid(), label: 'Pack', done: false, createdAt: dateOffset(-460) },
       ],
     },
@@ -180,6 +190,7 @@ export function seedDemo(state: State): State {
       id: goalParentsId,
       name: 'Parents’ anniversary gift',
       notes: 'Thirty years. They will not ask for anything, so I will decide.',
+      target: 30000,
       targetDate: dateOffset(45),
       createdAt: dateOffset(-300),
       steps: [
@@ -192,6 +203,7 @@ export function seedDemo(state: State): State {
       id: goalHomeId,
       name: 'Home renovation',
       notes: 'The list from the contractor, minus the parts we are not doing yet.',
+      target: 200000,
       createdAt: dateOffset(-200),
       steps: [
         { id: uid(), label: 'Get three written quotes', done: true, createdAt: dateOffset(-200), doneAt: dateOffset(-150) },
@@ -205,11 +217,13 @@ export function seedDemo(state: State): State {
       id: goalMedId,
       name: 'Medical buffer',
       notes: 'What my father’s surgery cost last year, so the next one is not a crisis.',
+      // No target — a SHEET, and a closed one at that.
+      closedAt: dateOffset(-60),
       createdAt: dateOffset(-150),
       steps: [
         { id: uid(), label: 'Ask the hospital for the itemised bill', done: true, createdAt: dateOffset(-150), doneAt: dateOffset(-140) },
-        { id: uid(), label: 'Put it in a separate account', done: true, amount: 100000, createdAt: dateOffset(-140), doneAt: dateOffset(-60) },
-        { id: uid(), label: 'Keep topping it up', done: false, amount: 50000, createdAt: dateOffset(-60) },
+        { id: uid(), label: 'Put it in a separate account', done: true, createdAt: dateOffset(-140), doneAt: dateOffset(-60) },
+        { id: uid(), label: 'Keep topping it up', done: true, createdAt: dateOffset(-60) },
       ],
     },
   ];

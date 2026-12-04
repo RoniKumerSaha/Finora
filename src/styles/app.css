@@ -118,6 +118,65 @@ input[type="number"]::-webkit-inner-spin-button {
   outline-offset: 2px;
 }
 
+/* An OPTIONAL date field — a date that may be left out.
+
+   The native date input shows the browser's own "mm/dd/yyyy" when it
+   is empty, which on a sheet reads as a filled-in field with a
+   nonsense date in it. So the empty state is drawn over the top as a
+   quiet "by…" — the same word the sheet's date column uses, so the
+   add row and the finished rows read as one column.
+
+   The label is a LABEL, not a placeholder: a placeholder vanishes
+   the moment the field is focused, which would make the field look
+   broken. The label sits above the input's own text until a date is
+   chosen, and then it goes away for good. */
+.opt-date {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.opt-date .date-input {
+  flex: 1 1 auto;
+}
+.opt-date__field {
+  /* The native field is still there and still typed into, but it
+     shows nothing of its own until it holds a date.
+
+     `color: transparent` is NOT enough: Chrome draws the date
+     field's segments with its own pseudo-elements, which keep their
+     own colour. So the whole field is made invisible instead, and
+     the quiet "by…" is drawn over it.
+
+     `opacity: 0` rather than `visibility: hidden`, because a hidden
+     field cannot be focused and the user would have to aim at the
+     label — and the label has `pointer-events: none` precisely so
+     the click lands on the field underneath. */
+  opacity: 0;
+}
+.opt-date:not(.is-empty) .opt-date__field {
+  opacity: 1;
+}
+.opt-date__label {
+  position: absolute;
+  right: 34px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: var(--text-11);
+  color: var(--muted-2);
+  opacity: 0.7;
+  pointer-events: none;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+.opt-date:hover .opt-date__label {
+  opacity: 1;
+}
+.opt-date:focus-within .opt-date__label {
+  opacity: 0;
+}
+
 /* The native calendar glyph, hidden — the app draws its own above.
 
    Every form in the app that has a date field uses the `DateInput`
@@ -1883,6 +1942,15 @@ main > * {
   --goal-muted: #A8B8C6;
   --goal-muted-2: #8FA3B4;
   --goal-tone: #5B9BD8;
+  /* The ink a BUTTON on this paper is drawn in. The app's own
+     --border hairline is nearly the same value as the sheet's field,
+     so the quiet button vanished into the paper. These three are the
+     sheet's own ink, thinned for a control: the label is the
+     sheet's muted, the rule is a hairline of that same muted, and
+     the hover fill is a whisper of the sheet's ink. */
+  --doc-muted: #A8B8C6;
+  --doc-line: color-mix(in srgb, #A8B8C6 46%, transparent);
+  --doc-hover: color-mix(in srgb, #F2F6FA 9%, transparent);
   color: var(--goal-ink);
 }
 
@@ -1898,97 +1966,11 @@ main > * {
   opacity: 1;
 }
 
-/* ---- The clip ---------------------------------------------------
-   The goal sheet is a NOTE pinned to a board, not a tear-off stub.
-   (A punched perforation was tried here first and dropped: it read
-   as a receipt, and the whole point of this sheet is that it is
-   not one.)
-
-   So the sheet carries a CLIP at its top edge — a small metal jaw
-   that grips the paper. It is drawn entirely in CSS: a barrel (the
-   hinge) at the very top, the jaw below it overlapping the paper,
-   a highlight along the top edge, and a shadow cast onto the sheet.
-
-   The clip sits INSIDE the sheet's own box, gripping its top edge —
-   the sheet's overflow:hidden trims the very tip of the barrel,
-   which is exactly what a clip sitting flush against the paper
-   looks like. */
-.goal-sheet__clip {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 44px;
-  height: 24px;
-  pointer-events: none;
-  z-index: 3;
-  /* The metal. A cool grey that reads against both the blue-slate
-     sheet and the dark page behind it. */
-  --clip-face: #A9B9C6;
-  --clip-face-2: #66798A;
-  --clip-edge: rgba(255, 255, 255, 0.6);
-}
-
-/* The BARREL — the hinge at the very top of the clip, the half that
-   sits above the paper. It is a rounded bar with a bright top edge
-   and a dark underside, so it reads as a cylinder. */
-.goal-sheet__clip::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 34px;
-  height: 11px;
-  border-radius: 0 0 4px 4px;
-  background: linear-gradient(to bottom, var(--clip-face), var(--clip-face-2));
-  box-shadow:
-    inset 0 1px 0 var(--clip-edge),
-    inset 0 -2px 3px rgba(0, 0, 0, 0.35);
-}
-
-/* The JAW — the lower plate, the part that actually grips the
-   paper. It is wider than the barrel and tapers inward toward its
-   bottom edge, the way a bulldog clip's jaws do. */
-.goal-sheet__clip::after {
-  content: '';
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 42px;
-  height: 15px;
-  border-radius: 2px 2px 7px 7px;
-  background: linear-gradient(to bottom, var(--clip-face), var(--clip-face-2));
-  box-shadow:
-    inset 0 1px 0 var(--clip-edge),
-    0 4px 7px rgba(0, 0, 0, 0.6);
-}
-
-/* A hairline where the two plates meet, so the clip reads as two
-   pieces of metal rather than one block. */
-.goal-sheet__clip > i {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 42px;
-  height: 1px;
-  background: rgba(0, 0, 0, 0.4);
-}
-
-/* The clip needs room to breathe: the sheet's head starts BELOW
-   the clip, not under it. The head's own padding carries that room
-   (see `.goal-sheet__head` below). */
-
-/* On the grid card the clip is smaller — a grid of notes is seen
-   from further away, and a full-size clip on every card would
-   shout. The card's head is the card's own, so its room is given
-   separately (see `.goal-card__head` below). */
-.goal-card__clip {
-  transform: translateX(-50%) scale(0.8);
-  transform-origin: top center;
-}
+/* NOTE (2026-12-04): the CLIP is gone. The sheet once carried a small
+   metal jaw at its top edge, to say "a note pinned to a board". It
+   read as hardware rather than as paper — a grey lozenge sitting on
+   the sheet's top border, doing nothing that the document's own
+   head did not already say. The sheet is now a sheet. */
 
 /* A date input's empty state ("mm/dd/yyyy") is NOT a ::placeholder —
    it is the native control's own text, dimmed by the browser. The
@@ -2020,9 +2002,7 @@ main > * {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  /* The extra top padding is the clip's room — the sheet's head
-     starts below the clip, not under it. */
-  padding: 34px 24px 18px;
+  padding: 22px 24px 18px;
   border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--info)) 30%, transparent);
 }
 .goal-sheet__title {
@@ -2047,11 +2027,11 @@ main > * {
 /* The stamp — the sheet's status, pressed on in the corner. */
 .goal-sheet__stamp {
   flex: none;
-  font-size: var(--text-11);
-  font-weight: 700;
+  font-size: var(--text-12);
+  font-weight: 800;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  padding: 5px 10px;
+  padding: 5px 11px;
   border: 2px solid var(--stamp, var(--muted));
   color: var(--stamp, var(--muted));
   border-radius: 3px;
@@ -2133,6 +2113,134 @@ main > * {
   margin-top: 9px;
 }
 
+/* ---- The DRAFT rows -----------------------------------------
+   The Add and Edit screens write the schedule BEFORE it exists,
+   so their rows are not the display rows: there is no tick box
+   and no verb, just two blanks — the statement and the ৳.
+
+   They cannot borrow `.goal-step`'s grid, which reserves a 16px
+   column for the tick: with no tick in it, the statement would
+   land in the tick's column and be squeezed to a few characters
+   wide while the ৳ took the whole page. So the draft row has its
+   own two columns — the statement, then the amount. */
+.goal-draft {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 108px;
+  gap: 12px;
+  align-items: baseline;
+  padding: 11px 0 11px 14px;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.goal-draft:last-child {
+  border-bottom: 0;
+}
+.goal-draft input {
+  min-width: 0;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  color: var(--goal-ink, var(--ink));
+  font: inherit;
+  font-size: var(--text-13);
+  padding: 1px 0;
+  border-radius: 0;
+}
+.goal-draft input:focus {
+  outline: none;
+  border-bottom-color: var(--tone, var(--info));
+}
+.goal-draft__amt {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--goal-muted, var(--muted));
+  font-size: var(--text-12);
+}
+/* The ৳ and its figure are ONE right-aligned pair.
+
+   The sign sits immediately left of the number it belongs to — the
+   way the Event Plan's line items read (৳30,000, not ৳    30,000).
+   A column of bare numbers is a column of numbers with no unit,
+   and on a certificate the unit is the whole point. */
+.goal-draft__amtbox {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+}
+.goal-draft__cur {
+  flex: none;
+  font-size: var(--text-12);
+  font-weight: 600;
+  color: var(--goal-muted-2, var(--muted-2));
+  pointer-events: none;
+}
+/* The ৳ tucks against its own figure.
+
+   The draft row's input rule gives every input `width: 100%`, which
+   would push the sign away from the number it belongs to. So the
+   amount field sizes to its own content instead — ৳30,000, the way
+   the Event Plan's line items read — and the pair stays together
+   at the right edge of the column. */
+.goal-draft__amtbox .goal-draft__amt {
+  field-sizing: content;
+  width: auto;
+  min-width: 3ch;
+  max-width: 9ch;
+  flex: 0 1 auto;
+  padding-right: 0;
+}
+/* The BY — a draft row's date column.
+
+   The draft row's date is a blank like the statement beside it: no
+   box, no filled surface, just the dashed underline and the app's
+   own calendar button. It says "by…" while it is empty, so an
+   undated row does not look like a row with a nonsense date in it. */
+.goal-draft__date {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.goal-draft .opt-date__field,
+.goal-draft .date-input__field {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--divider);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--goal-ink, var(--ink));
+  font-family: inherit;
+  font-size: var(--text-13);
+  padding: 1px 22px 1px 0;
+}
+.goal-draft .opt-date__field:focus,
+.goal-draft .date-input__field:focus {
+  outline: none;
+  border-bottom-color: var(--tone, var(--info));
+  box-shadow: none;
+}
+.goal-draft .date-input__btn {
+  right: 0;
+  color: var(--goal-muted-2, var(--muted-2));
+}
+.goal-draft .date-input__btn:hover {
+  color: var(--goal-ink, var(--ink));
+  background: transparent;
+}
+.goal-draft .opt-date__label {
+  right: 24px;
+}
+@media (max-width: 560px) {
+  .goal-draft {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .goal-draft__amt {
+    text-align: left;
+  }
+}
+
 /* ---- The schedule -------------------------------------------
    The checklist. Each row is a statement on the drawing, hung
    from a leader line down the left margin. */
@@ -2167,10 +2275,14 @@ main > * {
 .goal-step {
   position: relative;
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  grid-template-columns: 16px minmax(0, 1fr) 92px auto;
   gap: 0 12px;
   align-items: baseline;
   padding: 11px 0 11px 14px;
+  /* The verb is pinned to the row's right edge, so the row keeps a
+     gutter for it — the same gutter the certificate's ledger row
+     keeps, so the two papers align. */
+  padding-right: 28px;
   border-bottom: 1px solid color-mix(in srgb, var(--ink) 5%, transparent);
   transition: background 0.15s;
 }
@@ -2220,51 +2332,315 @@ main > * {
   color: var(--goal-muted-2, var(--muted-2));
   line-height: 1.45;
 }
-.goal-step__fig {
-  font-size: var(--text-12);
-  font-weight: 700;
-  color: var(--goal-muted, var(--muted));
+
+/* ---- Editing a step, in place -------------------------------
+   (2026-12-04) A step's wording and its date are things the user
+   typed, and they used to be rewritable only on the SEPARATE Edit
+   screen — the sheet itself only ticked, added and deleted. So a
+   step's date had to be fixed on a different page from the one it
+   was read on.
+
+   Now the fields are EDITABLE WHERE THEY ARE READ, the way the
+   Event Plan's line items already are: the statement is an input,
+   the date is an input. No pencil, no panel, no modal — the sheet
+   does not grow a second shape when you edit it. You reach into
+   the row you are reading and change the row you are reading.
+
+   A NOTE goal's step has NO AMOUNT. The sheet is a note and it
+   carries no money at all — a step on a sheet is a thing to DO,
+   not a thing to BUY. The ৳ belongs to the certificate only,
+   where the promise is money and the milestones are its parts. */
+
+/* The STATEMENT — an editable field. It looks like the rest of
+   the row until it is reached for, then it takes the app's "being
+   typed" styling. */
+.goal-step__label {
+  /* The statement is the row. It was 13px — the same size as the
+     dates and the amounts beside it — so the sheet read as a list of
+     small captions rather than as a list of things to do. It is a
+     step up now, and it is the largest thing on the row, which is
+     what a statement should be. */
+  font-size: var(--text-15);
+  color: var(--goal-ink, var(--ink));
+  line-height: 1.45;
+  min-width: 0;
+  /* The statement FILLS its column.
+
+     Without this the input is shrink-to-fit: it draws a little box
+     around the words, the width of the words, and the row keeps a
+     lake of empty space beside it. The statement is the row, so it
+     spans the row — and the underline that appears when it is
+     reached for runs the whole way, which is what tells the user
+     where the blank ends. */
+  width: 100%;
+  padding: 1px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s;
+}
+.goal-step__label:hover {
+  border-bottom-color: var(--divider);
+}
+.goal-step__label:focus {
+  outline: none;
+  border-bottom-color: var(--tone, var(--info));
+  /* The being-typed state is the UNDERLINE, not a filled box.
+
+     A filled box around four characters says "here is a small
+     control"; the underline says "this whole line is yours to
+     write on". The row is already washed while it is being edited,
+     so the box would be saying it twice. */
+  background: transparent;
+}
+.goal-step__label::placeholder {
+  color: var(--goal-muted-2, #8FA3B4);
+}
+/* A step may carry a sub-line under its statement — who, or where,
+   or which room. The statement is still the editable field. */
+.goal-step__labelwrap {
+  display: block;
+  min-width: 0;
+}
+
+/* The BY — the date, read as a FIGURE at rest and edited as a
+   PICKER while the row is live. Same pattern as the certificate's
+   milestone amount: a sheet prints its facts, so a date is a date on
+   the page, not an empty form field. */
+.goal-step__datebox {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.goal-step__date {
+  padding: 1px 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--text-11);
+  color: var(--goal-muted-2, var(--muted-2));
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   text-align: right;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
 }
-.goal-step__due {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--text-10);
-  font-weight: 500;
+/* The at-rest FIGURE and the "by…" button must never be clipped.
+
+   The row is a grid, and a grid track that is `auto` will happily
+   shrink below its content when the statement beside it grows — so
+   "by 11 Nov 2026" was being cut to "by 11 Nov 11". A date that
+   loses its year is worse than no date at all: it reads as a date
+   in the wrong century.
+
+   So the date column holds its width, and the STATEMENT is what
+   gives way — which is the right way round. A step's wording is
+   read at a glance; its date is read deliberately. */
+.goal-step__date--figure,
+.goal-step__date--empty {
+  flex: none;
+  min-width: 84px;
+}
+/* The at-rest FIGURE — "by 4 Mar 2027". It is a button, so the row
+   can be reached from the date side: a plain span would be a dead
+   end, and the date is the one thing on the row the user aims at
+   with the mouse. */
+.goal-step__date--figure {
+  cursor: pointer;
+  color: var(--goal-muted, var(--muted));
+}
+.goal-step__date--figure:hover {
+  color: var(--goal-ink, var(--ink));
+  border-color: var(--divider);
+}
+/* A step with no date says "by…" and nothing else. A native date
+   field with no value shows its own "11/11/0011", which reads as a
+   date set in the year one — so the field is not rendered at all
+   until the row is being edited. */
+.goal-step__date--empty {
+  cursor: pointer;
   color: var(--goal-muted-2, var(--muted-2));
-  letter-spacing: 0.03em;
+  opacity: 0.7;
+}
+.goal-step__date--empty:hover {
+  opacity: 1;
+  border-color: var(--divider);
+}
+/* The PICKER, while the row is being edited. The app's own
+   `DateInput` draws the calendar button, so the wrapper only has to
+   size itself and right-align it. */
+.goal-step__datepicker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  width: 100%;
+}
+/* The native date field is WIDER than the column it sits in — a
+   browser's own date field draws "12/10/2026" and reserves room for
+   a four-digit year and the calendar button.
+
+   So the field is allowed to be wider than its column and the
+   COLUMN is what clips it, not the field. Otherwise the year is
+   cut off — "12/10/202" — which reads as a date in a year that
+   never happened.
+
+   The native indicator is hidden and the app's own calendar button
+   is drawn over it, so the field only has to show the date. */
+.goal-step__datepicker .date-input {
+  width: 100%;
+  min-width: 0;
+}
+.goal-step__datepicker .date-input__field {
+  /* Chrome draws the segments itself; the padding on the right
+     makes room for the app's calendar button. */
+  padding-right: 22px;
+  padding-left: 0;
+  font-size: var(--text-11);
+  color: var(--goal-muted-2, var(--muted-2));
   text-align: right;
-  white-space: nowrap;
+  /* The picker is a blank ON the paper, not a control dropped on
+     top of it — so it carries no box and no filled surface, the
+     same way the statement field does not. */
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  font-family: inherit;
+}
+.goal-step__datepicker .date-input__field:focus {
+  outline: none;
+  border-bottom-color: var(--tone, var(--info));
+  box-shadow: none;
+}
+/* Chrome's own "pick a date" indicator is hidden — the app draws
+   its own button over it, so there is only ONE calendar on screen
+   and it is the one that works. */
+.goal-step__datepicker .date-input__field::-webkit-calendar-picker-indicator {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+.goal-step__datepicker .goal-step__date {
+  width: 100%;
+  text-align: right;
+  padding-right: 24px;
+  cursor: pointer;
+}
+.goal-step__datepicker .date-input__btn {
+  right: 0;
+  color: var(--goal-muted-2, var(--muted-2));
+}
+.goal-step__datepicker .date-input__btn:hover {
+  color: var(--goal-ink, var(--ink));
+  background: color-mix(in srgb, var(--goal-ink, var(--ink)) 8%, transparent);
+}
+.goal-step__date:hover {
+  border-color: var(--divider);
+}
+.goal-step__date:focus {
+  outline: none;
+  border-color: var(--tone, var(--info));
+  background: var(--bg);
+  color: var(--goal-ink, var(--ink));
+}
+.goal-step__date::placeholder {
+  color: var(--goal-muted-2, #8FA3B4);
 }
 
-/* The remove affordance on a step — it stays out of the way until
-   the row is hovered or the button holds focus. */
-.goal-step__drop {
-  appearance: none;
+/* The row being edited — a wash, so the eye knows which row is
+   live while the user is typing in it. */
+.goal-step--editing {
+  background: color-mix(in srgb, var(--tone, var(--info)) 6%, transparent);
+}
+/* A CLOSED step reads as closed — the same struck-through the
+   plain text row gets — but its fields stay editable, because a
+   closed step is still a step. */
+.goal-step.is-done .goal-step__label {
+  color: var(--goal-muted-2, var(--muted-2));
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+/* The verb — save while editing, delete at rest.
+
+   They SWAP rather than stack, the same as the Event Plan's:
+
+     · AT REST — only the DELETE, and only while the pointer is on
+       the row. A finished line's one remaining verb is to throw
+       it away.
+     · BEING EDITED — only the SAVE. While the user is changing
+       the statement or the date, the one thing they want is to
+       commit. A DELETE sitting under the cursor mid-keystroke is
+       a trap.
+
+   One verb at a time, and never the dangerous one while the user
+   is typing. */
+.goal-step__verb {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
   border: 0;
+  border-radius: 50%;
   background: transparent;
   color: var(--goal-muted-2, var(--muted-2));
-  font-size: var(--text-15);
-  line-height: 1;
-  padding: 2px 4px;
-  border-radius: 4px;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   opacity: 0;
+  transform: translateY(-50%);
   transition: opacity 0.15s, color 0.15s, background 0.15s;
 }
-.goal-step:hover .goal-step__drop,
-.goal-step__drop:focus-visible {
+.goal-step__verb svg {
+  fill: none;
+  stroke: currentColor;
+}
+.goal-step__verb--save svg {
+  width: 11px;
+  height: 11px;
+}
+.goal-step__verb--del svg {
+  width: 12px;
+  height: 12px;
+}
+.goal-step__verb--on {
   opacity: 1;
 }
-.goal-step__drop:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
+.goal-step__verb--save:hover {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
 }
-.goal-step__drop:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 40%, transparent);
+.goal-step__verb--del:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.goal-step__verb:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .goal-step:hover .goal-step__verb--del {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .goal-step:not(.goal-step--editing) .goal-step__verb--del {
+    opacity: 1;
+  }
 }
 
 /* The tick — a small square that fills when the step closes. The
@@ -2400,10 +2776,12 @@ main > * {
 }
 
 /* ---- The card ------------------------------------------------
-   The grid version of the sheet. The scale is the only ornament;
-   the title block's figure moves up into a single line. */
+   The grid version of the SHEET. It carries the measured scale AND
+   the first few steps — the two things that make a goal legible at
+   a glance — and NO figure. A sheet has no money, so a card with
+   a ৳ on it would be claiming something the sheet never said. */
 .goal-card__head {
-  padding: 28px 18px 13px;
+  padding: 18px 18px 13px;
   border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--info)) 26%, transparent);
   display: flex;
   align-items: flex-start;
@@ -2439,33 +2817,55 @@ main > * {
 .goal-card__scale > i.is-on {
   background: var(--tone, var(--info));
 }
-.goal-card__fig {
+/* The first few steps — the card shows the schedule, not just a
+   count of it. */
+.goal-card__steps {
   margin: 12px 18px 0;
-  padding-top: 11px;
-  border-top: 1px solid color-mix(in srgb, var(--tone, var(--info)) 22%, transparent);
+}
+.goal-card__step {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 5%, transparent);
 }
-.goal-card__fig-k {
-  font-size: var(--text-10);
-  font-weight: 700;
-  color: var(--goal-muted-2, var(--muted-2));
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+.goal-card__step:last-child {
+  border-bottom: 0;
 }
-.goal-card__fig-v {
-  font-size: var(--text-13);
-  font-weight: 700;
+.goal-card__tick {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: 1px solid var(--goal-muted-2, var(--muted-2));
+  display: grid;
+  place-items: center;
+}
+.goal-card__tick.is-on {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.goal-card__tick svg {
+  width: 8px;
+  height: 8px;
+}
+.goal-card__stepn {
+  font-size: var(--text-12);
   color: var(--goal-ink, var(--ink));
-  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.goal-card__fig-v--none {
+.goal-card__step.is-done .goal-card__stepn {
   color: var(--goal-muted-2, var(--muted-2));
-  font-weight: 500;
-  font-style: italic;
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.goal-card__more {
+  font-size: var(--text-10);
+  color: var(--goal-muted-2, var(--muted-2));
+  padding-top: 7px;
+  letter-spacing: 0.04em;
 }
 .goal-card__foot {
   margin: 11px 18px 16px;
@@ -2509,6 +2909,23 @@ main > * {
   margin: 0 24px 0;
   padding: 12px 0 12px 14px;
 }
+/* The SHEET's add row carries a DATE PICKER in the same column the
+   steps' dates sit in, so a step can be born with its date instead of
+   being written and then dated in a second pass.
+
+   The step rows keep a 28px gutter on the right for their verb; the
+   add row has no verb, so it keeps the same gutter to land its date
+   in the same column. */
+.goal-newstep--sheet {
+  grid-template-columns: minmax(0, 1fr) 116px;
+  padding-right: 28px;
+}
+.goal-newstep--sheet .goal-newstep__date {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
 .goal-newstep input {
   width: 100%;
   /* A grid item's default `min-width: auto` refuses to shrink below
@@ -2524,6 +2941,41 @@ main > * {
   font-size: var(--text-13);
   padding: 6px 0;
   border-radius: 0;
+}
+/* The DATE field in the add row is the same kind of blank as the
+   statement beside it — a dashed underline, no box.
+
+   The app's own date field draws a filled surface with a border,
+   which on a sheet looks like a control dropped on top of the
+   paper rather than a blank on it. */
+.goal-newstep .opt-date__field,
+.goal-newstep .date-input__field {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--divider);
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--goal-ink, var(--ink));
+  font-family: inherit;
+  font-size: var(--text-13);
+  padding: 6px 22px 6px 0;
+}
+.goal-newstep .opt-date__field:focus,
+.goal-newstep .date-input__field:focus {
+  outline: none;
+  border-bottom-color: var(--primary);
+  box-shadow: none;
+}
+.goal-newstep .date-input__btn {
+  right: 0;
+  color: var(--goal-muted-2, var(--muted-2));
+}
+.goal-newstep .opt-date__label {
+  right: 24px;
+}
+.goal-newstep .date-input__btn:hover {
+  color: var(--goal-ink, var(--ink));
+  background: transparent;
 }
 .goal-newstep input::placeholder {
   color: var(--goal-muted-2, #8FA3B4);
@@ -2546,6 +2998,42 @@ main > * {
   justify-content: flex-start;
   padding-top: 10px;
 }
+
+/* The certificate's ADD row.
+
+   Its ৳ column has to land on the SAME column as the ledger's ৳
+   column above it — a row being written belongs in the column the
+   finished rows occupy, or the eye has to hunt for where the
+   number will go.
+
+   The ledger's ৳ column is `auto` wide and right-aligned to the
+   paper's edge with 34px of room for the verb; the add row has no
+   verb, so its ৳ column is the same width without the verb's
+   padding. */
+.goal-newstep--cert {
+  grid-template-columns: minmax(0, 1fr) 104px 116px;
+  margin: 12px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px dashed var(--border-2);
+}
+.goal-newstep--cert .goal-cert__amtbox {
+  padding-right: 0;
+  gap: 2px;
+}
+.goal-newstep--cert .goal-cert__la--input {
+  /* The add row's amount field fills its column, so the ৳ sits
+     directly against the number it belongs to — the way the ledger's
+     rows read, and the way the Event Plan's line items read. */
+  field-sizing: fixed;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  text-align: right;
+}
+.goal-newstep--cert input[type='number']::placeholder {
+  color: var(--muted-2);
+  font-weight: 400;
+}
 @media (max-width: 560px) {
   .goal-newstep {
     grid-template-columns: minmax(0, 1fr);
@@ -2567,12 +3055,704 @@ main > * {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(272px, 1fr));
   gap: 16px;
-  align-items: start;
+  /* Every card in a row is the SAME HEIGHT — the row reads as a
+     shelf of papers rather than a staircase. The paper stretches;
+     its content stays at the top and its foot is pinned to the
+     bottom edge. */
+  align-items: stretch;
+}
+/* The foot is the card's baseline — the count always sits on the
+   same line across the row, whichever kind of paper it is. */
+.goal-grid > .goal-sheet > .goal-card__foot,
+.goal-grid > .goal-cert > .goal-certcard__foot {
+  margin-top: auto;
 }
 
 /* The detail sheet is the page. */
 .goal-sheet--detail {
   margin-top: 4px;
+}
+
+/* ============================================================
+   THE GOAL CERTIFICATE (.goal-cert)
+   ============================================================
+   (2026-12-04) A goal is either a NOTE you wrote yourself, or a
+   PROMISE with a number and a date. Goals prints two kinds of
+   paper — a SHEET for the note, a CERTIFICATE for the promise.
+
+   The kind is NEVER chosen. It is read off the `target` field on
+   every render: a target makes it a certificate, no target makes
+   it a sheet. So there is no kind to store and nothing to fall out
+   of step with the number.
+
+   A money goal is not a sheet with a number in it. It is a
+   DIFFERENT PAPER — a sibling of the app's investment and debt
+   certificates. Perforated edges, engraved terms, a round seal, a
+   ledger of milestones. Its face states the two things that make
+   a promise real: HOW MUCH and BY WHEN.
+
+   There is no saved figure and no pace. The target is STATED, not
+   tracked — the app promises a figure, it does not claim to know
+   how much you have put away.
+   ============================================================ */
+.goal-cert {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  padding: 22px 22px 24px;
+  /* The wash mixes in `--wash`, the LUMINANCE-MATCHED version of the
+     certificate's identity colour — the same rule the investment
+     certificate uses, and for the same reason.
+
+     The base stops were once hardcoded green (#1E2A24 / #22302A /
+     #1A241F), which meant a certificate painted with an amber or
+     blue `--tone` still sat on a GREEN field: the identity colour
+     showed only in the figures and the pip, while the paper itself
+     stayed green. A certificate is not always green, so the field
+     is now a neutral slate and the tone is mixed IN, at a level
+     that does not depend on how bright the tone happens to be. */
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--wash, var(--tone)) 7%, #1C242C) 0%,
+      color-mix(in srgb, var(--wash, var(--tone)) 4%, #212B33) 55%,
+      #191F25 100%
+    );
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  font-family: var(--font-receipt);
+  color: var(--ink);
+  /* The ink a BUTTON on this paper is drawn in — the same idea as on
+     the sheet. The certificate's own muted and its own hairline, so
+     the plate reads as part of the engraving rather than as a
+     floating control from the app around it. */
+  --doc-muted: color-mix(in srgb, var(--tone, var(--accent)) 40%, #C9D3DC);
+  --doc-line: color-mix(in srgb, var(--tone, var(--accent)) 34%, transparent);
+  --doc-hover: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+
+/* The perforated edge — the same cut as the investment
+   certificate, so the two read as siblings. */
+.goal-cert::before,
+.goal-cert::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9px;
+  pointer-events: none;
+  z-index: 1;
+  background-image:
+    radial-gradient(circle at 7px 4.5px, var(--bg) 3.4px, transparent 3.6px),
+    radial-gradient(circle at 7px 4.5px, transparent 2.6px, rgba(0, 0, 0, 0.55) 3.4px, transparent 4.2px);
+  background-size: 14px 9px;
+  background-repeat: repeat-x;
+}
+.goal-cert::before {
+  top: 0;
+}
+.goal-cert::after {
+  bottom: 0;
+}
+
+/* ---- The head ----------------------------------------------- */
+.goal-cert__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+/* The head carries ONE mark: the seal, which says what the promise
+   IS. The certificate's STATUS is plain text, not a rubber stamp —
+   the stamp is the sheet's mark, and a certificate that borrowed it
+   would carry two badges in one corner. */
+.goal-cert__name {
+  font-size: var(--r-15);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.goal-cert--detail .goal-cert__name {
+  font-size: 20px;
+}
+.goal-cert__serial {
+  font-size: var(--r-10);
+  color: var(--muted);
+  letter-spacing: var(--tracking-wide);
+  margin-top: 4px;
+}
+/* The STATUS of the certificate — "OPEN", "LATE", "CLOSED". Said
+   as TEXT and said loudly: the state of a promise is the first
+   thing anyone opening the paper wants to know, and the seal beside
+   it is about a different fact entirely. */
+.goal-cert__status {
+  margin-top: 6px;
+  font-size: var(--r-13);
+  font-weight: 800;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* The seal — the SHAPE of the promise, not its status. A promise
+   with an amount and a date does not need a second badge saying
+   OPEN; the deadline already says it. */
+.goal-cert__seal {
+  flex: none;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 2px solid var(--tone);
+  color: var(--tone);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  transform: rotate(-9deg);
+  line-height: 1;
+  margin-right: 6px;
+}
+.goal-cert__seal .p {
+  font-size: var(--r-18);
+  font-weight: 800;
+  letter-spacing: var(--tracking-tight);
+}
+/* The stamp carries the promise's SHAPE — "6 MONTHS" — and both
+   halves of it are bold. The word is the other half of the fact,
+   not a caption under it: a stamp reading "6" with a whisper of
+   "MONTHS" beneath it does not say what the seal says. */
+.goal-cert__seal .l {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-wide);
+  margin-top: 3px;
+}
+
+/* ---- The face -----------------------------------------------
+   THE PROMISE: how much, and by when. */
+.goal-cert__face {
+  margin-top: 16px;
+  padding: 16px 0 14px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 18px;
+  /* BASELINE, not bottom. The amount is a 34px figure and the deadline
+     is a 15px one; bottom-aligning the two BLOCKS drops the date to
+     the floor of the row while the amount towers over it, and the
+     two facts stop reading as a pair.
+
+     On a shared baseline the date sits ON the amount's line, the way
+     a figure and its date sit on one line in a printed certificate. */
+  align-items: baseline;
+}
+.goal-cert__facek {
+  grid-column: 1 / -1;
+  font-size: var(--r-10);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.goal-cert__amount {
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.goal-cert__amount small {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-right: 3px;
+}
+.goal-cert__deadline {
+  text-align: right;
+  /* The date is the item that sits on the amount's baseline; the
+     label hangs beneath it. So the label is out of the flow and the
+     date is what the grid aligns. */
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 3px;
+  justify-items: end;
+}
+.goal-cert__deadlinev {
+  align-self: baseline;
+}
+.goal-cert__deadlinev {
+  font-size: var(--r-15);
+  font-weight: 700;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.goal-cert__deadlinek {
+  font-size: var(--r-10);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.goal-cert--late .goal-cert__deadlinev {
+  color: var(--danger);
+}
+
+/* The note — a POSTSCRIPT on a certificate, not a body. On a
+   sheet the note IS the body and it leads; here it follows the
+   face, one paragraph, in the app's sans. */
+.goal-cert__note {
+  margin-top: 13px;
+  font-size: var(--r-12);
+  color: var(--muted);
+  line-height: 1.6;
+  font-family: var(--font-body);
+}
+.goal-cert__note p + p {
+  margin-top: 9px;
+}
+
+/* ---- The ledger ---------------------------------------------
+   The steps become MILESTONES — the parts of the promise. */
+.goal-cert__ledger {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--divider);
+}
+.goal-cert__ledgerhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.goal-cert__ledgerhead .t {
+  font-size: var(--r-10);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.goal-cert__ledgerhead .n {
+  font-size: var(--r-10);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.goal-cert__line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 92px auto auto;
+  gap: 0 16px;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-2);
+  position: relative;
+  /* The verb is pinned to the row's right edge, so the row keeps a
+     gutter for it. Without this the delete button lands ON the
+     amount — the two most-wanted targets on the row, fighting for
+     the same pixels. */
+  padding-right: 28px;
+}
+/* The milestone's date column — the same "by…" column the sheet's
+   steps carry, so the two papers read as one family. */
+.goal-cert__datebox {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  /* The date and the ৳ are two different facts, so they need a
+     breath between them — otherwise "by…" reads as part of the
+     money column. */
+  padding-right: 10px;
+}
+.goal-cert__line:last-child {
+  border-bottom: 0;
+}
+/* The tick sits at the head of the ledger row, on the certificate's
+   own tone — a certificate is a different paper from a sheet, and
+   its ticks are engraved in the certificate's ink, not the app's
+   general green. */
+.goal-cert__tick {
+  align-self: center;
+  border-color: color-mix(in srgb, var(--tone) 55%, transparent);
+}
+.goal-cert__tick:hover {
+  border-color: var(--tone);
+}
+.goal-cert__tick > svg {
+  stroke: var(--tone);
+}
+.goal-cert__tick.is-on {
+  background: var(--tone);
+  border-color: var(--tone);
+}
+.goal-cert__tick.is-on > svg {
+  stroke: var(--surface);
+}
+.goal-cert__lk {
+  font-size: var(--r-10);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.goal-cert__ld {
+  font-size: var(--r-13);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goal-cert__la {
+  /* The milestone's ৳ is the one figure on the ledger row that
+     carries money, and at 12px it was the same size as the words
+     beside it — so the row read as a list of labels rather than as a
+     ledger with a money column. It is a step up now: still a
+     caption, but a caption you can read the amount off. */
+  font-size: var(--r-13);
+  font-weight: 700;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The amount as a FIGURE at rest.
+
+   It is a button, because the row has to be reachable from the
+   amount side — but it must not LOOK like a button. A certificate
+   prints a figure, and a figure does not have a border, a
+   background, or a pointer of its own.
+
+   So the figure is drawn as the figure, and it only shows that it
+   is reachable when the pointer reaches it: a hairline under the
+   number, the way the rest of the paper's fields say "this is
+   editable". */
+.goal-cert__la--figure {
+  padding: 1px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  text-align: right;
+  cursor: text;
+  transition: border-color 0.15s, color 0.15s;
+}
+.goal-cert__la--figure:hover {
+  border-bottom-color: var(--border-2);
+  color: var(--ink);
+}
+.goal-cert__la--figure:focus-visible {
+  outline: none;
+  border-bottom-color: var(--tone);
+  color: var(--ink);
+}
+.goal-cert__line--closed .goal-cert__ld {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.goal-cert__line--closed .goal-cert__la {
+  color: var(--muted);
+}
+
+/* The milestone row edits IN PLACE, the same way the sheet's steps
+   do and the same way the Event Plan's line items do. The statement
+   is an input; the ৳ is an input. */
+.goal-cert__ld--input {
+  font-family: inherit;
+  font-size: var(--r-13);
+  color: var(--ink);
+  padding: 1px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  min-width: 0;
+  /* The statement fills its column, the same way the sheet's step
+     statement does — a blank that spans the row, not a box drawn
+     around the words. */
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: border-color 0.15s, background 0.15s;
+}
+.goal-cert__ld--input:hover {
+  border-bottom-color: var(--border-2);
+}
+.goal-cert__ld--input:focus {
+  outline: none;
+  border-bottom-color: var(--tone);
+  background: transparent;
+}
+
+/* The ৳ sits IMMEDIATELY left of its figure, the way the Event
+   Plan's line items read: ৳30,000, not ৳      30,000.
+
+   The sign and the field are ONE right-aligned pair, and the
+   field's own padding is what separates them — the field ends
+   where the figure ends, and the sign tucks against it. */
+.goal-cert__amtbox {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.goal-cert__cur {
+  flex: none;
+  font-size: var(--r-13);
+  font-weight: 600;
+  color: var(--muted-2);
+  pointer-events: none;
+}
+.goal-cert__la--input {
+  /* The field is sized to its own content, so the ৳ sits right
+     against the figure it belongs to — ৳30,000, the way the Event
+     Plan's line items read. `field-sizing: content` is the modern
+     way; the explicit width is the fallback for browsers without
+     it, where the number is right-aligned inside the box and the
+     sign floats a little further out. */
+  field-sizing: content;
+  width: auto;
+  min-width: 3ch;
+  max-width: 9ch;
+  padding: 1px 0 1px 3px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  font-family: inherit;
+  font-size: var(--r-13);
+  font-weight: 700;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-align: right;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+}
+.goal-cert__la--input:hover {
+  border-color: var(--border-2);
+}
+.goal-cert__la--input:focus {
+  outline: none;
+  border-color: var(--tone);
+  background: var(--bg);
+  color: var(--ink);
+}
+.goal-cert__line--editing {
+  background: color-mix(in srgb, var(--tone) 6%, transparent);
+}
+
+/* The verb — save while editing, delete at rest. Same swap as the
+   sheet's step verb, and never the dangerous one while the user is
+   typing. */
+.goal-cert__verb {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted-2);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(-50%);
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+.goal-cert__verb svg {
+  fill: none;
+  stroke: currentColor;
+}
+.goal-cert__verb--save svg {
+  width: 11px;
+  height: 11px;
+}
+.goal-cert__verb--del svg {
+  width: 12px;
+  height: 12px;
+}
+.goal-cert__verb--on {
+  opacity: 1;
+}
+.goal-cert__verb--save:hover {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.goal-cert__verb--del:hover {
+  color: var(--danger);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+.goal-cert__verb:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+@media (hover: hover) {
+  .goal-cert__line:hover .goal-cert__verb--del {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .goal-cert__line:not(.goal-cert__line--editing) .goal-cert__verb--del {
+    opacity: 1;
+  }
+}
+
+/* The tally — a quiet strip under the ledger. */
+.goal-cert__tally {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 7px 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: var(--r-10);
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.goal-cert__tally b {
+  color: var(--ink);
+  font-weight: 700;
+}
+.goal-cert__pip {
+  flex: none;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+
+/* ============================================================
+   THE CERTIFICATE CARD — the small version, for the list.
+   ============================================================ */
+.goal-certcard__figure {
+  margin: 15px 0 0;
+  padding: 13px 0 12px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+}
+.goal-certcard__amount {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.goal-certcard__amount small {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--muted);
+  margin-right: 2px;
+}
+.goal-certcard__dead {
+  text-align: right;
+  padding-bottom: 2px;
+}
+.goal-certcard__deadv {
+  font-size: var(--r-12);
+  font-weight: 700;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  display: block;
+}
+.goal-certcard__deadk {
+  font-size: 9.5px;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 3px;
+  display: block;
+}
+/* The certificate card's ledger — the milestones, one line each. */
+.goal-certcard__ledger {
+  margin-top: 11px;
+}
+.goal-certcard__line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: baseline;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border-2);
+}
+.goal-certcard__line:last-child {
+  border-bottom: 0;
+}
+.goal-certcard__lk {
+  font-size: var(--r-10);
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.goal-certcard__ld {
+  font-size: var(--r-12);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.goal-certcard__la {
+  font-size: var(--r-12);
+  font-weight: 700;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.goal-certcard__line--closed .goal-certcard__ld {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.goal-certcard__line--closed .goal-certcard__la {
+  color: var(--muted);
+}
+.goal-certcard__foot {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--divider);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+.goal-certcard__count {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  font-size: var(--r-10);
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+.goal-certcard__count b {
+  font-size: var(--r-15);
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+/* The certificate's STATUS — "LATE" / "OPEN" / "CLOSED". The
+   certificate has no rubber stamp (the seal is its one mark), so the
+   status is text at the foot of the card, and it is said loudly
+   enough to be read at a glance: the state of a promise is the
+   first thing anyone wants to know. */
+.goal-certcard__status {
+  font-size: var(--r-12);
+  font-weight: 800;
+  letter-spacing: var(--tracking-label);
 }
 
 /* The edit pass — the same sheet, with an EDITING stamp. */
@@ -2629,6 +3809,23 @@ main > * {
 .goal-sheet__foot > :last-child {
   margin-left: auto;
 }
+/* The buttons on the paper are drawn in the PAPER's ink.
+
+   The app's quiet button is `--muted` on a `--border` hairline, and
+   `--border` is nearly the same value as the paper's own field — so
+   on a sheet or a certificate the button was a ghost: a border you
+   could barely see, around words you could barely read.
+
+   On the paper, the quiet button is drawn the way the paper draws
+   everything else: the sheet's own muted ink, on a hairline of the
+   sheet's own muted ink. It is still quiet — the plate is quiet,
+   not invisible.
+
+   The colour comes from the `paper` button variant (the Button
+   component sets colour and border inline, so a CSS class alone
+   could never win). The paper publishes its own ink through
+   `--doc-muted` / `--doc-line` / `--doc-hover`, set below on
+   `.goal-sheet` and `.goal-cert`. */
 
 /* ============================================================
    THE INVESTMENT CERTIFICATE (.inv-cert)
@@ -4075,6 +5272,16 @@ main > * {
   .typepick--event .typeopt .ts { display: none; }
 }
 
+/* The GOAL strip carries two kinds of paper, not three: a SHEET (a
+   note) and a CERTIFICATE (a promise). Two columns, and the words
+   are long enough to need the room. */
+.typepick--goal {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 460px) {
+  .typepick--goal { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ============================================================
    THE DETAIL PAGES (.debt-page / .loan-page)
    ============================================================
@@ -5324,7 +6531,7 @@ main > * {
 /* ============================================================
    THE SHEET LIFT — the one hover every document shares.
 
-   The goal blueprint, the investment certificate, the debt
+   The goal sheet, the goal certificate, the investment certificate, the debt
    certificate and the plan sheet are all sheets of paper lying on
    the same desk. So they all answer a pointer the same way: the
    sheet comes up off the desk, its shadow deepens and spreads, and
@@ -5333,6 +6540,8 @@ main > * {
    Three different DOM shapes share this one motion:
 
      .goal-sheet       the link IS the sheet
+     .goal-cert        the link IS the sheet (a money goal — the
+                       other half of the goals pair)
      .debt-cert        the link IS the sheet (the overlay Link is a
                        child, so :hover on the sheet still fires)
      .inv-cert         the link WRAPS the sheet, so the sheet needs
@@ -5351,6 +6560,7 @@ main > * {
 
 /* The sheets that ARE the link element. */
 .goal-sheet,
+.goal-cert,
 .debt-cert {
   transition:
     transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1),
@@ -5367,9 +6577,12 @@ main > * {
 }
 
 @media (hover: hover) {
-  /* --- The sheet IS the link (goal blueprint, debt certificate) --- */
+  /* --- The sheet IS the link (goal sheet, goal certificate, debt
+         certificate) --- */
   .card-link--doc.goal-sheet:hover,
   .card-link--doc.goal-sheet:focus-visible,
+  .card-link--doc.goal-cert:hover,
+  .card-link--doc.goal-cert:focus-visible,
   .card-link--doc.debt-cert:hover,
   .card-link--doc.debt-cert:focus-visible {
     transform: translateY(-3px);
@@ -5430,24 +6643,46 @@ main > * {
     transition: color 240ms ease;
   }
 
-  /* The rules inside the card strengthen — the head rule, the
-     figure rule and the foot rule all pick up more of the tone,
-     so the card's internal structure draws itself a little
-     clearer while the pointer is on it. */
+  /* The rules inside the card strengthen — the head rule and the
+     foot rule both pick up more of the tone, so the card's
+     internal structure draws itself a little clearer while the
+     pointer is on it. */
   .card-link--doc.goal-sheet:hover .goal-card__head,
-  .card-link--doc.goal-sheet:hover .goal-card__fig,
   .card-link--doc.goal-sheet:hover .goal-card__foot,
   .card-link--doc.goal-sheet:focus-visible .goal-card__head,
-  .card-link--doc.goal-sheet:focus-visible .goal-card__fig,
   .card-link--doc.goal-sheet:focus-visible .goal-card__foot {
     border-color: color-mix(in srgb, var(--tone, var(--info)) 46%, transparent);
     transition: border-color 240ms ease;
+  }
+
+  /* The certificate card gets the same highlight — the face rule
+     and the foot rule take more of the tone. */
+  .card-link--doc.goal-cert:hover .goal-certcard__figure,
+  .card-link--doc.goal-cert:hover .goal-certcard__foot,
+  .card-link--doc.goal-cert:focus-visible .goal-certcard__figure,
+  .card-link--doc.goal-cert:focus-visible .goal-certcard__foot {
+    border-color: color-mix(in srgb, var(--tone, var(--info)) 46%, transparent);
+    transition: border-color 240ms ease;
+  }
+
+  /* The certificate's own name warms a hair toward the tone — the
+     same gesture as the sheet's title, and for the same reason:
+     ink on a document does not change colour because you pointed
+     at the document. */
+  .card-link--doc.goal-cert:hover .goal-cert__name,
+  .card-link--doc.goal-cert:focus-visible .goal-cert__name {
+    color: color-mix(in srgb, var(--ink) 88%, var(--tone, var(--info)));
+    transition: color 240ms ease;
   }
 
   /* The figures warm up — the sheet's numbers come alive under the
      pointer. Same gesture as the plan sheet. */
   .card-link--doc.goal-sheet:hover .goal-card__count b,
   .card-link--doc.goal-sheet:focus-visible .goal-card__count b,
+  .card-link--doc.goal-cert:hover .goal-certcard__amount,
+  .card-link--doc.goal-cert:focus-visible .goal-certcard__amount,
+  .card-link--doc.goal-cert:hover .goal-certcard__count b,
+  .card-link--doc.goal-cert:focus-visible .goal-certcard__count b,
   .card-link--doc.debt-cert:hover .debt-cert__v .n,
   .card-link--doc.debt-cert:focus-visible .debt-cert__v .n,
   .card-link:hover .inv-cert .inv-cert__v .n,
@@ -5480,12 +6715,14 @@ main > * {
     transform: rotate(-5deg) scale(1.06);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   }
-  /* The round rate seals — the investment's and the loan debt's —
-     lean a little further too. */
+  /* The round rate seals — the investment's, the loan debt's and
+     the goal certificate's — lean a little further too. */
   .card-link:hover .inv-cert .inv-cert__seal,
   .card-link:focus-visible .inv-cert .inv-cert__seal,
   .card-link--doc.debt-cert:hover .debt-cert__seal,
-  .card-link--doc.debt-cert:focus-visible .debt-cert__seal {
+  .card-link--doc.debt-cert:focus-visible .debt-cert__seal,
+  .card-link--doc.goal-cert:hover .goal-cert__seal,
+  .card-link--doc.goal-cert:focus-visible .goal-cert__seal {
     transform: rotate(-10deg) scale(1.06);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
   }
@@ -5493,6 +6730,8 @@ main > * {
 
 /* The figures carry the transition, so the warmth eases in. */
 .goal-card__count b,
+.goal-certcard__amount,
+.goal-certcard__count b,
 .debt-cert__v .n,
 .inv-cert__v .n {
   transition: filter 240ms ease;
@@ -5501,6 +6740,7 @@ main > * {
 /* The stamps and seals carry the transition, so the press eases in
    rather than snapping. */
 .goal-sheet__stamp,
+.goal-cert__seal,
 .debt-cert__stamp,
 .debt-cert__seal,
 .inv-cert__stamp,
@@ -5514,6 +6754,8 @@ main > * {
 @media (prefers-reduced-motion: reduce) {
   .card-link--doc.goal-sheet:hover,
   .card-link--doc.goal-sheet:focus-visible,
+  .card-link--doc.goal-cert:hover,
+  .card-link--doc.goal-cert:focus-visible,
   .card-link--doc.debt-cert:hover,
   .card-link--doc.debt-cert:focus-visible,
   .card-link:hover .inv-cert,

@@ -86,8 +86,12 @@ export interface GoalStep {
    *
    * A step is a statement, not a transaction, so this is a NOTE on
    * the statement: the money itself still lives in accounts and
-   * transactions. The goal's figure is the SUM of these, so the
-   * sheet carries one number and never a second ledger.
+   * transactions.
+   *
+   * It is printed on a CERTIFICATE's milestone only. A sheet is a
+   * note and shows no money in any form — a step on a sheet is a
+   * thing to DO, not a thing to buy. The data may survive a
+   * certificate→sheet switch, but the sheet does not show it.
    */
   amount?: number;
   /** Optional — the step's own deadline, if it has one. */
@@ -100,21 +104,29 @@ export interface GoalStep {
 }
 
 /**
- * A goal, read as a DOCUMENT rather than a financial instrument.
+ * A goal, read as one of TWO kinds of paper.
  *
- * The content is `steps` — a checklist — and that is all. A goal
- * carries no figure of its own, no amount saved and no contributions:
- * money is tracked in accounts and transactions, and a goal that also
- * kept a running total would be a second, contradictory ledger.
+ * A goal is either a NOTE you wrote yourself, or a PROMISE with a
+ * number and a date:
  *
- * A step may carry an `amount` — what that one step costs. The
- * goal's figure is the SUM of its steps' amounts, so the sheet shows
- * one number and it is derived, never stored twice.
+ *   · A goal with NO `target` is a **SHEET** — a note. Its body is
+ *     prose, its progress is a checklist of steps, and it carries no
+ *     money at all.
  *
- * The legacy money fields (`target` / `saved` / `contributions`) are
- * dropped rather than kept as annotations. An old goal that carried
- * them still migrates cleanly — the migration turns the old figure
- * into a step, so nothing is silently lost.
+ *   · A goal WITH a `target` is a **CERTIFICATE** — a promise. Its
+ *     face states the amount and the deadline, and its steps become
+ *     the milestones that make the promise real.
+ *
+ * The KIND IS NOT STORED. It is read off `target` on every render:
+ * fill the field in and the goal is a certificate; clear it and it
+ * is a sheet. One rule, re-derived every time — so a user who
+ * changes their mind about the kind never has to go and unset a
+ * second field.
+ *
+ * The `target` is a STATED AMBITION, not a tracked balance. There is
+ * no `saved`, no running total and no contributions: money is tracked
+ * in accounts and transactions, and a goal that also kept a running
+ * total would be a second, contradictory ledger.
  *
  * `closedAt` is the escape hatch for a goal with NO steps. A checklist
  * can only be closed by ticking every box, so a goal written as a
@@ -128,6 +140,15 @@ export interface Goal {
   notes?: string;
   /** The checklist. The document's body. */
   steps: GoalStep[];
+  /**
+   * The promise's AMOUNT. Optional.
+   *
+   * PRESENT → this goal is a certificate. ABSENT → it is a sheet.
+   *
+   * It is stated, never tracked: the app says what the user said they
+   * would do, and the user owns the truth of what they have saved.
+   */
+  target?: number;
   /**
    * When the user closed the sheet by hand, without ticking every
    * step. Optional — absent while the sheet is open.

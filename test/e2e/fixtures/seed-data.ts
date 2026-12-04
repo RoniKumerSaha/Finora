@@ -86,6 +86,28 @@ interface InvestmentFixture {
   monthlyContribution?: number;
 }
 
+/** A goal — the app's `Goal` shape, narrowed to what the fixtures
+ *  read.
+ *
+ *  A goal is EITHER a note (a **sheet**) OR a promise with a number
+ *  and a date (a **certificate**). The kind is DERIVED from
+ *  `target` — it is never stored — so the fixture only has to carry
+ *  a target or not carry one. */
+interface GoalFixture {
+  name: string;
+  /** The promise's amount. Present and > 0 → a certificate. */
+  target?: number;
+  targetDate?: string;
+  notes?: string;
+  steps?: Array<{
+    label: string;
+    done?: boolean;
+    /** A milestone's own amount. Certificates only. */
+    amount?: number;
+    dueDate?: string;
+  }>;
+}
+
 /** A planner category — the Month Plan's and the Event Plan's share
  *  the same shape, with the Event Plan adding line items and a due
  *  date. */
@@ -209,19 +231,23 @@ export function baseState(): SeedState {
   state.accounts = buildAccounts();
   state.categories = CATEGORIES.map(c => ({ ...c }));
 
-  state.goals = goalsData.goals.map((g, i) => ({
+  state.goals = (goalsData.goals as GoalFixture[]).map((g, i) => ({
     id: `goal-${i + 1}`,
     name: g.name,
+    // `target` is what DECIDES the paper: present and above zero
+    // makes the goal a certificate, absent makes it a sheet. There
+    // is no stored `kind` to keep in step with it.
     target: g.target,
-    // `saved` is a cache — `recomputeGoalSaved` overwrites it on boot
-    // from `contributions`. Seed the contributions, not the total.
-    saved: 0,
-    contributions: g.contributions.map((amount, j) => ({
-      id: `goal-${i + 1}-contrib-${j + 1}`,
-      amount,
-      date: isoDateInMonth(1, 5 + j),
-    })),
     targetDate: g.targetDate,
+    notes: g.notes,
+    steps: (g.steps ?? []).map((s, j) => ({
+      id: `goal-${i + 1}-step-${j + 1}`,
+      label: s.label,
+      done: s.done ?? false,
+      amount: s.amount,
+      dueDate: s.dueDate,
+      createdAt: isoMonth(6) + '-01',
+    })),
     createdAt: isoMonth(6) + '-01',
   }));
 
@@ -1257,75 +1283,6 @@ export function singleAccountState(): SeedState {
 }
 
 /**
- * The fixture for the goal-pace case (FIN-G03).
- *
- * Two goals with the SAME target (50000) and the SAME target date —
- * one saved ahead of the planned pace, one behind it.
- *
- * ## Why the dates are relative
- *
- * `paceOf()` (in `src/screens/GoalsListScreen.tsx`) compares the saved
- * amount against `(elapsedMonths / plannedMonths) * target`, where
- * `plannedMonths` runs from the goal's `createdAt` to its
- * `targetDate` and `elapsedMonths` from `createdAt` to TODAY.
- *
- * A FIXED `createdAt` would make the classification drift with the
- * calendar — the same fixture would read "Ahead" in January and
- * "Behind" in December. So both dates are derived: `createdAt` is the
- * 1st of the month 6 months ago, and `targetDate` is 12 months after
- * it. That pins the ratio at 6/12 = 50% of the target for ANY run
- * date:
- *
- *   expected = (6 / 12) * 50000 = 25000
- *   ahead   → saved >= 25000
- *   behind  → saved <  25000 * 0.8 = 20000
- *
- * The saved amounts are then 31000 (ahead) and 6000 (behind) — which
- * also give the percentage chips the manual states: 62% and 12%.
- */
-export function goalPaceState(): SeedState {
-  const state = baseState();
-  state.transactions = [];
-
-  const createdAt = isoMonth(6) + '-01';
-
-  // Twelve months after `createdAt`, same day-of-month.
-  const created = new Date(`${createdAt}T00:00:00Z`);
-  created.setUTCMonth(created.getUTCMonth() + 12);
-  const targetDate = created.toISOString().slice(0, 10);
-
-  const makeGoal = (
-    id: string,
-    name: string,
-    amount: number,
-    contributionId: string,
-  ): SeedState['goals'][number] => ({
-    id,
-    name,
-    target: goalsData.G03_pace.target,
-    // A cache — `recomputeGoalSaved` overwrites it on boot from the
-    // contributions below.
-    saved: 0,
-    contributions: [
-      {
-        id: contributionId,
-        amount,
-        date: isoToday(),
-      },
-    ],
-    targetDate,
-    createdAt,
-  });
-
-  state.goals = [
-    makeGoal('goal-ahead', goalsData.G03_pace.ahead.name, goalsData.G03_pace.ahead.saved, 'goal-ahead-contrib-1'),
-    makeGoal('goal-behind', goalsData.G03_pace.behind.name, goalsData.G03_pace.behind.saved, 'goal-behind-contrib-1'),
-  ];
-
-  return state;
-}
-
-/**
  * The fixture for the goal-lifecycle case (FIN-G01).
  *
  * NO goals at all — the case creates its own through the UI, so the
@@ -1338,11 +1295,10 @@ export function noGoalsState(): SeedState {
 }
 
 /**
- * The fixture for the "a contribution never moves a balance" case
- * (FIN-G04).
+ * The fixture for the "a goal never moves a balance" case (FIN-G04).
  *
  * `Cash` opens at 5000 and the ledger is EMPTY, so the Transactions
- * list and the Home "This month" card both start from zero.
+ * list and the Home "Cash" strip both start from zero.
  */
 export function goalLedgerState(): SeedState {
   const state = baseState();
@@ -1356,47 +1312,46 @@ export function goalLedgerState(): SeedState {
 /**
  * The fixture for the goal status-states case (FIN-G02).
  *
- * Two goals:
- *   - one whose contributions already reach the target (complete),
- *   - one whose target date has passed (expired).
+ * Two goals, each showing a DIFFERENT status:
  *
- * Their `createdAt` is in the past so the expiry check is not
- * ambiguous.
+ *   - a SHEET whose single step is ticked — every step closed, so
+ *     the paper is "Closed";
+ *   - a CERTIFICATE whose due date has passed and whose step is
+ *     still open — so the paper is "Late".
+ *
+ * The late goal's due date is a FIXED date in the past, so the
+ * classification never drifts with the calendar.
  */
 export function goalStatusState(): SeedState {
   const state = baseState();
   state.transactions = [];
 
+  const statuses = goalsData.G03_statusStates;
+
   state.goals = [
     {
-      id: 'goal-reached',
-      name: 'Reached goal',
-      target: goalsData.G02_validation.reached.target,
-      saved: 0,
-      contributions: [
-        {
-          id: 'goal-reached-contrib-1',
-          amount: goalsData.G02_validation.reached.target,
-          date: isoToday(),
-        },
-      ],
-      targetDate: goalsData.G02_validation.reached.targetDate,
+      id: 'goal-closed',
+      name: statuses.closed.title,
+      steps: statuses.closed.steps.map((s, j) => ({
+        id: `goal-closed-step-${j + 1}`,
+        label: s.label,
+        done: s.done ?? false,
+        createdAt: isoMonth(6) + '-01',
+      })),
       createdAt: isoMonth(6) + '-01',
     },
     {
-      id: 'goal-expired',
-      name: 'Expired goal',
-      target: goalsData.G02_validation.expired.target,
-      saved: 0,
-      contributions: [
-        {
-          id: 'goal-expired-contrib-1',
-          amount: goalsData.G02_validation.expired.saved,
-          date: goalsData.G02_validation.expired.contributionDate,
-        },
-      ],
-      targetDate: goalsData.G02_validation.expired.targetDate,
-      createdAt: goalsData.G02_validation.expired.createdAt,
+      id: 'goal-late',
+      name: statuses.late.title,
+      target: statuses.late.target,
+      targetDate: statuses.late.dueDate,
+      steps: statuses.late.steps.map((s, j) => ({
+        id: `goal-late-step-${j + 1}`,
+        label: s.label,
+        done: s.done ?? false,
+        createdAt: isoMonth(6) + '-01',
+      })),
+      createdAt: isoMonth(6) + '-01',
     },
   ];
 
@@ -1627,13 +1582,24 @@ export function visualState(): SeedState {
     {
       id: 'goal-1',
       name: 'Emergency fund',
+      // A target makes it a CERTIFICATE — the promise with a number.
       target: 100000,
-      saved: 0,
-      contributions: [
-        { id: 'gc-1', amount: 25000, date: '2026-02-05' },
-        { id: 'gc-2', amount: 30000, date: '2026-04-05' },
-      ],
       targetDate: '2027-01-01',
+      steps: [
+        { id: 'goal-1-step-1', label: 'Open the account', amount: 25000, done: false, createdAt: '2026-01-01' },
+        { id: 'goal-1-step-2', label: 'First deposit', amount: 30000, done: true, createdAt: '2026-01-01' },
+        { id: 'goal-1-step-3', label: 'Top it up every month', done: false, createdAt: '2026-01-01' },
+      ],
+      createdAt: '2026-01-01',
+    },
+    {
+      id: 'goal-2',
+      name: 'Read 12 books this year',
+      // No target — a SHEET, a note with a checklist under it.
+      steps: [
+        { id: 'goal-2-step-1', label: 'Finish the first one', done: true, createdAt: '2026-01-01' },
+        { id: 'goal-2-step-2', label: 'Pick the second one', done: false, createdAt: '2026-01-01' },
+      ],
       createdAt: '2026-01-01',
     },
   ];

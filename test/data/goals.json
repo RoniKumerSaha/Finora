@@ -2,123 +2,167 @@
   "goals": [
     {
       "name": "Emergency fund",
-      "target": 50000,
-      "contributions": [10000],
-      "targetDate": "2027-06-30"
+      "target": 300000,
+      "targetDate": "2027-06-30",
+      "steps": [
+        { "label": "Open the account", "amount": 50000, "dueDate": "2027-01-31" },
+        { "label": "First deposit", "amount": 150000, "dueDate": "2027-03-31" }
+      ]
+    },
+    {
+      "name": "Read 12 books this year",
+      "steps": [
+        { "label": "Finish the first one", "done": true },
+        { "label": "Pick the second one", "dueDate": "2027-02-28" }
+      ]
     }
   ],
   "validation": [
     {
-      "case": "a zero target amount",
+      "case": "a certificate with a zero target",
       "target": "0",
       "expectedError": "Amount must be greater than zero."
-    },
-    {
-      "case": "a negative target amount",
-      "target": "-1",
-      "expectedError": "Amount must be greater than zero."
-    },
-    {
-      "case": "an empty already-saved amount",
-      "alreadySaved": "",
-      "expectedError": "Amount must be zero or greater."
-    },
-    {
-      "case": "a negative already-saved amount",
-      "alreadySaved": "-500",
-      "expectedError": "Amount must be zero or greater."
     }
   ],
   "G01_lifecycle": {
+    "kind": "sheet",
     "created": {
-      "name": "Emergency fund",
-      "alreadySaved": "10000",
-      "target": "50000",
-      "targetDate": "2027-06-30"
+      "title": "Renew my passport",
+      "notes": "The old one expires next spring.",
+      "dueDate": "2027-06-30",
+      "steps": [
+        { "statement": "Gather the documents" },
+        { "statement": "Fill the application" },
+        { "statement": "Book an appointment" }
+      ]
     },
-    "edited": { "target": "60000" },
-    "contribution": { "amount": "5000", "note": "December saving" },
+    "addedStep": { "statement": "Pay the fee" },
+    "edited": { "title": "Renew my passport early" },
     "expected": {
-      "cardSaved": "৳ 10,000",
-      "cardTarget": "৳ 50,000",
-      "cardDate": "30 Jun 2027",
-      "cardRemaining": "৳ 40,000",
-      "cardPerMonth": "৳ 10,000/mo",
-      "contributionModalTitle": "Add a contribution",
-      "contributionModalSubLine": "Records the amount you've set aside toward this goal. Your account balance is not changed.",
-      "contributionBanner": "৳ 5,000 toward Emergency fund",
-      "contributionBannerBody": "Saved as a plan entry — your account balance is unchanged.",
-      "contributionBannerFix": "Saved is now ৳ 15,000 of ৳ 50,000.",
+      "emptyStateTitle": "Write down what you're doing",
+      "submitLabel": "Create sheet",
+      "cardTitle": "Renew my passport",
+      "cardDueLine": "Due 30 Jun 2027",
+      "cardStamp": "Open",
+      "cardCount": "0 of 3 closed",
+      "cardScaleCells": 3,
+      "detailTitle": "Renew my passport",
+      "detailStamp": "Open",
+      "legendLabel": "Steps closed",
+      "legendValue": "0 of 3",
+      "scheduleHeading": "Schedule",
+      "scheduleRemaining": "3 remaining",
+      "tickedLegendValue": "1 of 3",
+      "tickedCount": "1 of 3 closed",
+      "editedTitle": "Renew my passport early",
       "updateToast": "Goal updated",
-      "updateWarning": "the \"saved so far\" figure above is the sum of your contributions. Editing this goal doesn't change that — add or remove a contribution instead.",
-      "removeConfirm": "Remove this contribution?",
-      "removeToast": "Contribution removed",
-      "deleteConfirm": "Delete this goal?",
-      "deleteToast": "Goal deleted",
-      "deleteToastBody": "Your accounts and transactions were not touched."
+      "updateToastBody": "Your changes are saved.",
+      "updateToastFix": "Tick the steps you have done on the goal itself.",
+      "closeConfirm": "Mark this sheet done?",
+      "closeConfirmLabel": "Mark done",
+      "closeToast": "Sheet closed",
+      "closeToastBody": "It is stamped as done.",
+      "closeToastFix": "Reopen it if you change your mind.",
+      "closedStamp": "Closed",
+      "reopenToast": "Sheet reopened",
+      "reopenToastBody": "It is open again.",
+      "deleteConfirm": "Delete this sheet?",
+      "deleteConfirmLabel": "Delete sheet",
+      "deleteToast": "Sheet deleted",
+      "deleteToastBody": "The paper and its schedule are gone.",
+      "deleteToastFix": "Your accounts and transactions were not touched."
     }
   },
   "G02_validation": {
-    "nameRequired": {
+    "kind": "certificate",
+    "invalidTarget": "0",
+    "invalidMilestoneAmount": "0",
+    "titleRequired": {
       "banner": {
-        "what": "Goal name is required",
-        "why": "Goals without a name cannot be tracked.",
-        "fix": "Enter a name (e.g. \"Emergency fund\")."
+        "what": "Title is required",
+        "why": "A goal without a title cannot be found again.",
+        "fix": "Enter a title (e.g. \"Save for a laptop\")."
       }
     },
-    "targetError": "Amount must be greater than zero.",
-    "alreadySavedError": "Amount must be zero or greater.",
-    "dateRequired": {
+    "targetRequired": {
       "banner": {
-        "what": "Target date is required",
-        "why": "Goals without dates cannot compute the per-month requirement (R5).",
-        "fix": "Pick a date in the future."
+        "what": "The target must be greater than zero",
+        "why": "A certificate promises a figure, and zero is not one.",
+        "fix": "Enter a positive number, or switch to a sheet."
       }
     },
-    "pastDate": "2020-01-01",
-    "reached": {
-      "name": "Reached goal",
-      "target": 50000,
-      "targetDate": "2027-06-30",
-      "cardText": "Goal reached. Nice.",
-      "detailText": "Goal reached. You set aside ৳ 50,000 of ৳ 50,000 — there is nothing left to save. The history below is the full record.",
-      "requiredPerMonth": "— done —"
+    "amountRequired": {
+      "banner": {
+        "what": "Amounts must be greater than zero",
+        "why": "Zero or negative amounts make no sense.",
+        "fix": "Enter a positive number, or clear the field."
+      }
     },
-    "expired": {
-      "name": "Expired goal",
-      "target": 10000,
-      "saved": 1000,
-      "targetDate": "2020-06-30",
-      "createdAt": "2020-01-01",
-      "contributionDate": "2020-01-01",
-      "pace": "Overdue — no monthly plan",
-      "stamp": "Overdue",
-      "detailText": "Target date passed. ৳ 9,000 is still needed for ৳ 10,000. Either extend the date or close the goal.",
-      "requiredPerMonth": "— past due —"
+    "certificate": {
+      "title": "Emergency fund",
+      "target": "300000",
+      "editedMilestoneAmount": "60000",
+      "dueDate": "2027-06-30",
+      "notes": "Six months of expenses.",
+      "milestones": [
+        { "statement": "Open the account", "amount": "50000" },
+        { "statement": "First deposit", "amount": "150000" },
+        { "statement": "Top it up" }
+      ]
+    },
+    "expected": {
+      "submitLabel": "Create certificate",
+      "cardTitle": "Emergency fund",
+      "cardAmount": "৳300,000",
+      "cardDeadline": "30 Jun 2027",
+      "cardDeadlineLabel": "Deadline",
+      "cardStatus": "OPEN",
+      "cardCount": "0 of 3 milestones",
+      "detailStatus": "Open",
+      "promiseLabel": "The promise",
+      "ledgerHeading": "Milestones",
+      "ledgerCount": "0 of 3 closed",
+      "tally": "0 of 3 milestones closed · the promise stands",
+      "milestoneLabel": "Opened",
+      "firstMilestoneAmount": "৳ 50,000",
+      "noAmountMilestone": "—",
+      "tickedLedgerCount": "1 of 3 closed",
+      "editedAmount": "৳ 60,000"
     }
   },
-  "G03_pace": {
-    "target": 50000,
-    "targetDate": "2027-06-30",
-    "ahead": { "name": "Emergency fund", "saved": 31000 },
-    "behind": { "name": "Bike fund", "saved": 6000 },
+  "G03_statusStates": {
+    "closed": {
+      "title": "Finished goal",
+      "steps": [
+        { "label": "Only step", "done": true }
+      ]
+    },
+    "late": {
+      "title": "Late goal",
+      "target": 10000,
+      "dueDate": "2020-06-30",
+      "steps": [
+        { "label": "Still open", "done": false }
+      ]
+    },
     "expected": {
-      "aheadPace": "Pace: Ahead",
-      "behindPace": "Pace: Behind",
-      "aheadChipTitle": "62% saved vs target pace",
-      "behindChipTitle": "12% saved vs target pace",
-      "aheadPercent": "62%",
-      "behindPercent": "12%"
+      "closedStamp": "Closed",
+      "closedStatus": "Closed",
+      "closedLegendValue": "1 of 1",
+      "lateStatus": "Late",
+      "lateCertificateStatus": "LATE"
     }
   },
   "G04_noLedgerEffect": {
     "accountName": "Cash",
+    "title": "Cash buffer",
     "target": "50000",
-    "contribution": "5000",
+    "milestone": { "statement": "Open the account", "amount": "5000" },
     "expected": {
       "balanceBefore": "৳ 5,000",
       "balanceAfter": "৳ 5,000",
-      "savedAfter": "৳ 5,000"
+      "closedStatus": "Closed",
+      "closeConfirmLabel": "Mark done"
     }
   }
 }

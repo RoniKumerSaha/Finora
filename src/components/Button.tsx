@@ -42,6 +42,9 @@
  *   - outlined-primary: same as primary (kept for call sites)
  *   - outlined-danger:  same as danger  (kept for call sites)
  *   - outlined-ghost:   same as secondary (kept for call sites)
+ *   - paper:            the PAPER's own ink — for buttons that sit on
+ *                       a sheet or a certificate
+ *   - paper-primary:    primary, but aware it is on the paper
  *   - icon:             36×36 square with surface bg + border (IconButton)
  */
 import { forwardRef, type ButtonHTMLAttributes, type CSSProperties, type ReactNode } from 'react';
@@ -55,7 +58,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
     | 'ghost'
     | 'outlined-primary'
     | 'outlined-danger'
-    | 'outlined-ghost';
+    | 'outlined-ghost'
+    | 'paper'
+    | 'paper-primary';
   size?: 'sm' | 'md';
   /**
    * Fires the one-shot sage pulse + ✓ glyph. Used for the moment
@@ -93,6 +98,24 @@ const TONES: Record<string, { color: string; border: string; hover: string; ring
   // command — but it still has a rule, because a rule is what makes
   // it read as a control at all.
   ghost:             { color: 'var(--muted)',    border: 'var(--border-2)', hover: 'var(--surface-2)',    ring: 'var(--primary)' },
+  /* ON A DOCUMENT.
+
+     The app's quiet button is `--muted` on a `--border` hairline, and
+     `--border` is nearly the same value as a sheet's or a
+     certificate's own field — so on the paper the button was a
+     ghost: a rule you could barely see, around words you could
+     barely read.
+
+     These two read the PAPER's ink instead. `--doc-muted`,
+     `--doc-line` and `--doc-hover` are set by the paper itself
+     (the sheet sets its own, the certificate sets its own), so a
+     button on the paper is drawn the way the paper draws
+     everything else — quiet, but visible.
+
+     They fall back to the app's own tones, so a `paper` button
+     placed off the paper still looks like a button. */
+  paper:             { color: 'var(--doc-muted, var(--muted))', border: 'var(--doc-line, var(--border))',   hover: 'var(--doc-hover, var(--surface-2))', ring: 'var(--primary)' },
+  'paper-primary':   { color: 'var(--primary)', border: 'var(--primary)', hover: 'var(--primary-soft)',        ring: 'var(--primary)' },
 };
 
 /**

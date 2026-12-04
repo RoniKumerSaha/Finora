@@ -14,7 +14,6 @@ import {
   monthlyIncome,
   monthlyExpenses,
   accountBalance,
-  goalRequiredPerMonth,
   isGoalCompleted,
   isGoalExpired,
   debtPaidSoFar,
@@ -24,9 +23,8 @@ import {
   investmentMaturityDate,
   deriveInvestmentStatus,
   daysToMaturity,
-  goalSaved,
-  goalProgress,
   goalTarget,
+  goalStepProgress,
   dpsMaturityValue,
   dpsContributedSoFar,
   dpsPaidOutSoFar,
@@ -112,48 +110,55 @@ describe('R3 — account balance', () => {
   });
 });
 
-describe('R5 — goal required per month', () => {
-  // A goal stores no figure of its own — the figure is the SUM of its
-  // steps' amounts, so the fixture carries the number on a step.
-  const goalWith = (amount: number, targetDate?: string): Goal => ({
-    id: 'g1', name: 'g',
-    steps: [{ id: 's1', label: 'one', done: false, amount, createdAt: NOW }],
-    targetDate, createdAt: NOW,
+describe('R5 — the goal promise', () => {
+  // A goal is one of TWO kinds of paper, and the kind is read off the
+  // `target` field: a target makes it a CERTIFICATE (a promise with a
+  // number), no target makes it a SHEET (a note). The target is
+  // STATED, never tracked — so there is no saved amount, no running
+  // total and no pace.
+  const cert = (target: number, targetDate?: string): Goal => ({
+    id: 'g1', name: 'g', steps: [], target, targetDate, createdAt: NOW,
   });
 
-  it('returns positive number when on track', () => {
-    const goal = goalWith(12000, '2027-02-13');
-    // 6 months left from 2026-08-13.
-    expect(goalRequiredPerMonth(goal, 0, NOW)).toBe(2000);
+  it('goalTarget reads the stated promise', () => {
+    expect(goalTarget(cert(30000))).toBe(30000);
   });
-  it('returns 0 when goal is met', () => {
-    const goal = goalWith(100, '2099-01-01');
-    expect(goalRequiredPerMonth(goal, 100, NOW)).toBe(0);
+  it('goalTarget is 0 for a sheet (no target)', () => {
+    const sheet: Goal = { id: 'g1', name: 'g', steps: [], createdAt: NOW };
+    expect(goalTarget(sheet)).toBe(0);
   });
-  it('returns Infinity when expired', () => {
-    const goal = goalWith(1000, '2026-01-01');
-    expect(goalRequiredPerMonth(goal, 0, NOW)).toBe(Infinity);
-  });
-  it('returns 0 when the goal has no figure', () => {
-    const goal: Goal = { id: 'g1', name: 'g', steps: [], targetDate: '2027-02-13', createdAt: NOW };
-    expect(goalRequiredPerMonth(goal, 0, NOW)).toBe(0);
-  });
-  it('isGoalCompleted + isGoalExpired', () => {
-    const g = goalWith(100, '2099-01-01');
-    expect(isGoalCompleted(g, 50)).toBe(false);
-    expect(isGoalCompleted(g, 100)).toBe(true);
-    expect(isGoalExpired({ ...g, targetDate: '2025-01-01' }, NOW)).toBe(true);
-    expect(isGoalExpired(g, NOW)).toBe(false);
-  });
-  it('goalTarget sums the step amounts', () => {
+  it('goalTarget ignores the step amounts', () => {
     expect(goalTarget({
-      id: 'g1', name: 'g', createdAt: NOW,
+      id: 'g1', name: 'g', createdAt: NOW, target: 1000,
       steps: [
         { id: 's1', label: 'a', done: false, amount: 500, createdAt: NOW },
         { id: 's2', label: 'b', done: false, amount: 250, createdAt: NOW },
-        { id: 's3', label: 'c', done: false, createdAt: NOW },
       ],
-    })).toBe(750);
+    })).toBe(1000);
+  });
+  it('isGoalCompleted reads the checklist', () => {
+    const g: Goal = {
+      id: 'g1', name: 'g', createdAt: NOW, target: 100,
+      steps: [
+        { id: 's1', label: 'a', done: true, createdAt: NOW },
+        { id: 's2', label: 'b', done: false, createdAt: NOW },
+      ],
+    };
+    expect(isGoalCompleted(g)).toBe(false);
+    expect(isGoalCompleted({ ...g, steps: [g.steps[0]] })).toBe(true);
+  });
+  it('isGoalCompleted is true for a sheet closed by hand', () => {
+    const g: Goal = {
+      id: 'g1', name: 'g', createdAt: NOW,
+      closedAt: '2026-01-01',
+      steps: [],
+    };
+    expect(isGoalCompleted(g)).toBe(true);
+  });
+  it('isGoalExpired', () => {
+    const g = cert(100, '2099-01-01');
+    expect(isGoalExpired({ ...g, targetDate: '2025-01-01' }, NOW)).toBe(true);
+    expect(isGoalExpired(g, NOW)).toBe(false);
   });
 });
 
@@ -225,38 +230,21 @@ describe('R9 / R10 — investment maturity', () => {
   });
 });
 
-// ---------- R6 — goal saved (supplied by the caller) ----------
+// ---------- R6 — the promise is STATED, never tracked ----------
 
-describe('R6 — goal saved (not stored on the goal)', () => {
-  const goal: Goal = {
-    id: 'g1', name: 'g', createdAt: NOW, targetDate: '2099-01-01',
+describe('R6 — the promise is stated, never tracked', () => {
+  const cert: Goal = {
+    id: 'g1', name: 'g', createdAt: NOW, targetDate: '2099-01-01', target: 30000,
     steps: [{ id: 's1', label: 'one', done: false, amount: 1000, createdAt: NOW }],
   };
-  it('goalSaved reads the value it is given', () => {
-    // Goals are plan-only — they don't read from transactions, and
-    // they no longer keep a running total of their own.
-    expect(goalSaved(goal, 350)).toBe(350);
+  it('the promise is the stated target', () => {
+    expect(goalTarget(cert)).toBe(30000);
   });
-  it('zero when nothing has been set aside', () => {
-    expect(goalSaved(goal)).toBe(0);
-  });
-  it('goalProgress caps at 1.0', () => {
-    expect(goalProgress(goal, 9999)).toBe(1);
-  });
-  it('goalProgress is 0 when the goal has no figure', () => {
-    const noFigure: Goal = { ...goal, steps: [] };
-    expect(goalProgress(noFigure, 500)).toBe(0);
-  });
-  it('goalRequiredPerMonth uses the supplied saved value', () => {
-    // Goal with targetDate ~6 months out from 2026-08-13:
-    //   targetDate = 2027-02-13, figure = 1200, saved = 200
-    //   remaining = 1000, months left = 6
-    //   → 1000 / 6 ≈ 166.67 / month
-    const g: Goal = {
-      id: 'g2', name: 'g', targetDate: '2027-02-13', createdAt: NOW,
-      steps: [{ id: 's1', label: 'one', done: false, amount: 1200, createdAt: NOW }],
-    };
-    expect(goalRequiredPerMonth(g, 200, NOW)).toBeCloseTo(1000 / 6, 5);
+  it('a goal carries no running total beside its promise', () => {
+    // There is deliberately no `goalSaved` and no `goalProgress`: the
+    // app says what the user said they would do, and the user owns
+    // the truth of what they have set aside.
+    expect(goalStepProgress(cert)).toEqual({ done: 0, total: 1, ratio: 0 });
   });
 });
 

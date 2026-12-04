@@ -20,7 +20,7 @@
 | FIN-S01…FIN-S06 | FIN-S01…FIN-S06 (unchanged) + **FIN-S07** (new) |
 | FIN-A01…FIN-A05 | FIN-A01…FIN-A05 (unchanged) + **FIN-A06**, **FIN-A07** (new) |
 | FIN-T01…FIN-T06 | FIN-T01…FIN-T05 (unchanged) · **FIN-T06** narrowed to the edit-form contract · **FIN-T07**…**FIN-T12** (new) |
-| FIN-G01, FIN-G02 | FIN-G01, FIN-G02 (unchanged) + **FIN-G03**, **FIN-G04** (new) |
+| FIN-G01, FIN-G02 | FIN-G01, FIN-G02 (unchanged) + **FIN-G03**, **FIN-G04** (new) — **FIN-G03 retired** by the 2026-12-04 goals redesign; **FIN-G04 retitled** "A goal never moves an account balance" |
 | FIN-D01…FIN-D04 | FIN-D01…FIN-D04 (unchanged) + **FIN-D05**, **FIN-D06**, **FIN-D07** (new) |
 | FIN-I01…FIN-I03 | FIN-I01…FIN-I03 (unchanged) + **FIN-I04**…**FIN-I08** (new) |
 | FIN-H01…FIN-H04 | FIN-H01…FIN-H04 (unchanged) + **FIN-H05**, **FIN-H06** (new) |
@@ -66,7 +66,7 @@
 | R2 Monthly expenses = Σ expense transactions dated in the current month | PRD §10 R2 | FIN-H01 (UI); maths unit-tested |
 | R3 Account balance = opening + Σ transactions on the account | PRD §10 R3 | FIN-A01, FIN-A06, FIN-T01 |
 | R4 A transfer moves money between accounts; it is neither income nor expense | PRD §10 R4 | FIN-T01, FIN-T05 |
-| R5 Goal requirement = (target − saved) ÷ months left | PRD §10 R5 | FIN-G01, FIN-G03 |
+| R5 Goal requirement = (target − saved) ÷ months left | PRD §10 R5 | Retired — the 2026-12-04 goals redesign removed the saved amount and the per-month requirement; a goal is now a sheet or a certificate |
 | R6 Only recorded transactions change account balances | PRD §10 R6 | FIN-T01, FIN-G04, FIN-L04 |
 | R7 Debt `paid_so_far` = Σ of its linked transactions' amounts | PRD §10 R7, §9.7 | FIN-D01, FIN-D02, FIN-D04 |
 | R8 Debt auto-completes when `paid_so_far` ≥ total, and dashboard totals drop | PRD §10 R8, §8.15 | FIN-D04 |
@@ -113,10 +113,11 @@
 | Cancelling a destructive confirmation leaves the record untouched | PRD §11, §12 | FIN-A07 |
 | Expense categories are grouped in the picker; income categories are flat | PRD §9.4 | FIN-T04 |
 | Category create / rename / delete | PRD §9.4 | Excluded — no category CRUD UI exists; asserted absent in FIN-T04 |
-| Goal fields: name, target > 0, target date, optional starting amount | PRD §9.5 | FIN-G01, FIN-G02 |
+| Goal fields: name, optional notes, optional target, optional target date, optional steps | PRD §9.5 | FIN-G01, FIN-G02 |
+| A goal's kind is DERIVED: a target above zero makes it a certificate, anything else makes it a sheet | PRD §9.5 | FIN-G01, FIN-G02 |
 | A goal's target date must be in the future | PRD §9.5, §11, §15 | FIN-G02 (asserted as **not enforced** — known gap) |
-| A goal contribution is a plan entry and never changes an account balance | PRD §9.5, §10 R11 | FIN-G04 |
-| Goal states: complete, expired, ahead/behind pace | PRD §9.5 | FIN-G03 |
+| A goal is a plan entry and never changes an account balance | PRD §9.5, §10 R11 | FIN-G04 |
+| Goal states: open, late, closed | PRD §9.5 | FIN-G02 |
 | Export backup downloads one JSON file named `finora-backup-YYYY-MM-DD.json` | PRD §9.6, §9.10 | FIN-W03, FIN-H03 |
 | The backup contains every entity plus a version field | PRD §9.10 | FIN-W03 |
 | Import validates schema + version, confirms, then replaces all data | PRD §9.6, §9.11 | FIN-W04, FIN-H03 |
@@ -454,7 +455,7 @@
 **Expected Result:**
 - Accounts shows a 96×96 muted SVG illustration (60% opacity, no emoji), the title **"No accounts yet"**, the description *"Open an account for cash, a bank, a wallet, or a card. Each account tracks what's there now."*, a primary CTA **"+ Add your first account"** and a **"How accounts work →"** link.
 - Transactions shows **"No transactions yet"** / *"Record income, expenses, or transfers. Each one updates the account it touches."* with the CTA **"+ Add transaction"** and a **"How transactions work →"** link.
-- Goals shows **"Save toward something"** / *"Set a target amount and a date. We'll tell you how much to save each month."* with the CTA **"+ New goal"** and a **"How goals work →"** link.
+- Goals shows **"Write down what you're doing"** / *"A goal is a note with a checklist under it. Add a ৳ target and it becomes a certificate instead — a promise with an amount and a deadline."* with the CTA **"+ New goal"** and a **"How goals work →"** link.
 - Home reuses the same empty state for its Accounts and Transactions cards, including the learn-more links.
 - The overlay opens as a 480px modal with a blurred backdrop, titled **"How accounts work"**, **"How transactions work"** or **"How goals work"**, and carries the matching explainer copy.
 - All four dismissal paths work: **×**, **"Got it"**, **Escape** and the backdrop. The backdrop is a full-bleed button labelled *"Close dialog"*.
@@ -813,24 +814,33 @@
 **Precondition:** No goals exist.
 
 **Steps:**
-1. Open **Goals** and click **"+ New goal"**.
-2. Enter the name `Emergency fund`, **Already saved** `10000`, **Target** `50000`, **Target date** `2027-06-30`, and save.
-3. Read the goal card.
-4. Open the goal and click **"+ Add a contribution"**.
-5. Enter `5000` with the note `December saving` and save.
-6. Open the goal, change the target to `60000`, and save.
-7. Remove the contribution.
-8. Delete the goal.
+1. Open **Goals** and read the empty state.
+2. Click **"+ New goal"**. The form opens on **Sheet** — a note with a checklist. A sheet's form has **no Target field**; the promise is not on a note's form at all.
+3. Enter the title `Renew my passport`, the note `The old one expires next spring.`, the due date `2027-06-30`, and three steps — `Gather the documents`, `Fill the application`, `Book an appointment` — then save.
+4. Read the goal card.
+5. Open the goal and read its schedule.
+6. Tick the first step.
+7. Add a step to the schedule — `Pay the fee`.
+8. Read the card again.
+9. Open the goal, change the title to `Renew my passport early`, and save.
+10. Close the sheet by hand.
+11. Reopen it.
+12. Delete the sheet.
 
-**Test Data:** Name `Emergency fund`; already saved 10000; target 50000 → 60000; date 2027-06-30; contribution 5000, note `December saving`.
+**Test Data:** Title `Renew my passport` → `Renew my passport early`; note `The old one expires next spring.`; due date 2027-06-30; steps `Gather the documents`, `Fill the application`, `Book an appointment`, then `Pay the fee`.
 
 **Expected Result:**
-- The card reads **"৳ 10,000 / ৳ 50,000"**, **"by 30 Jun 2027"**, a 20% bar, **"Need ৳ 40,000 more"** and **"৳ 10,000/mo"**.
-- The contribution modal is titled **"Add a contribution"** with the sub-line *"Records the amount you've set aside toward this goal. Your account balance is not changed."* and the fields **Amount**, **Date** and **Note (optional)**. Escape and a backdrop click both close it **without** recording.
-- Step 5 raises the banner **"৳ 5,000 toward Emergency fund"** / *"Saved as a plan entry — your account balance is unchanged."* / *"Saved is now ৳ 15,000 of ৳ 50,000."*
-- Step 6 raises **"Goal updated"** and shows the amber **"Heads up:"** note *"the 'saved so far' figure above is the sum of your contributions. Editing this goal doesn't change that — add or remove a contribution instead."*
-- Step 7 asks **"Remove this contribution?"** and then raises **"Contribution removed"**.
-- Step 8 asks **"Delete this goal?"** and raises **"Goal deleted"** / *"Your accounts and transactions were not touched."*
+- Step 1 — the empty state reads **"Write down what you're doing"** with a **"+ New goal"** call to action.
+- Step 2 — the **Sheet** option is selected and the form shows **no Target field**. The save button reads **"Create sheet"**.
+- Step 4 — the card reads the title `Renew my passport`, **"Due 30 Jun 2027"**, the stamp **"Open"** and **"0 of 3 closed"**, over a scale of one cell per step.
+- Step 5 — the sheet's own face reads the title, the stamp **"Open"**, the legend **"Steps closed"** / **"0 of 3"**, the schedule heading **"Schedule"** and **"3 remaining"**, with three step rows.
+- Step 6 — the legend reads **"1 of 3"** and the step's tick is checked. The paper is still **"Open"**.
+- Step 7 — the schedule holds four steps, the new one reading `Pay the fee`.
+- Step 8 — the card reads **"1 of 3 closed"** — the card counts the ticks, not the rows.
+- Step 9 — the sheet's title reads `Renew my passport early`, and the banner reads **"Goal updated"** / *"Your changes are saved."* / *"Tick the steps you have done on the goal itself."*
+- Step 10 — the confirmation asks **"Mark this sheet done?"** with the button **"Mark done"**. On confirming, the stamp reads **"Closed"** and the banner reads **"Sheet closed"** / *"It is stamped as done."* / *"Reopen it if you change your mind."*
+- Step 11 — the stamp reads **"Open"** again and the banner reads **"Sheet reopened"** / *"It is open again."*
+- Step 12 — the confirmation asks **"Delete this sheet?"** with the button **"Delete sheet"**. The card is gone and the banner reads **"Sheet deleted"** / *"The paper and its schedule are gone."* / *"Your accounts and transactions were not touched."*
 
 **Automation:** `test/e2e/ui_tests/goals.spec.ts` → "FIN-G01 Goal lifecycle"
 
@@ -841,49 +851,41 @@
 **Precondition:** The Add goal form is open.
 
 **Steps:**
-1. Leave **Name** empty and try to save.
-2. Enter `0` as the **Target**, then `-1`.
-3. Leave **Already saved** empty.
-4. Leave **Target date** empty and try to save.
-5. Enter a target date in the past and save.
-6. Create a goal, then contribute until the saved amount reaches the target.
-7. Create a second goal whose target date has passed, and save it.
+1. Pick **Certificate** — a promise with an amount. The form now shows the **Target** field.
+2. Leave **Title** empty and try to save.
+3. Enter `0` as the **Target** and try to save.
+4. Give a milestone the amount `0` and try to save.
+5. Fill the form properly and save.
+6. Read the certificate card.
+7. Open the certificate and read its face and its ledger.
+8. Read the first milestone's amount, and the one with none.
+9. Tick the first milestone.
+10. Edit the first milestone's amount to `60000`.
+11. Read the status states.
 
-**Test Data:** Target `0`, then `-1`; target date `2020-01-01` for the past-date case.
+**Test Data:** Title `Emergency fund`; target `300000`; due date 2027-06-30; note `Six months of expenses.`; milestones `Open the account` (50000), `First deposit` (150000), `Top it up` (no amount); the first milestone's amount edited to 60000.
 
 **Expected Result:**
-- Row 1 — the save is disabled; bypassing it raises **"Goal name is required"** / *"Goals without a name cannot be tracked."* / `Enter a name (e.g. "Emergency fund").`
-- Row 2 — the inline error **"Amount must be greater than zero."** appears.
-- Row 3 — the inline error **"Amount must be zero or greater."** appears; an empty "Already saved" is invalid, so the field is effectively required.
-- Row 4 — the save is disabled; bypassing it raises **"Target date is required"** / *"Goals without dates cannot compute the per-month requirement (R5)."* / *"Pick a date in the future."*
-- Row 5 — the goal is **accepted**. No future-date validation exists even though the fix text says "Pick a date in the future."
-- Row 6 — the card reads **"Goal reached. Nice."**, the detail screen shows **"Goal reached. ৳ 50,000 saved · target ৳ 50,000"**, **"+ Add a contribution"** is hidden and **"Required per month"** reads **"— done —"**.
-- Row 7 — the pace reads **"Overdue"**, the detail screen shows **"Target date passed. Either extend it or close the goal."** and **"Required per month"** reads **"— past due —"**.
-- *Known gap:* PRD §9.5 and §15 require the target date to be in the future and the error copy promises "Pick a date in the future" — but no date field anywhere in the app rejects future or past dates.
+- Step 1 — the **Certificate** option is selected and the **Target** field is visible. A certificate's form carries the promise; a sheet's does not.
+- Step 2 — the save is disabled; bypassing it raises **"Title is required"** / *"A goal without a title cannot be found again."* / `Enter a title (e.g. "Save for a laptop").`
+- Step 3 — the save is disabled; bypassing it raises **"The target must be greater than zero"** / *"A certificate promises a figure, and zero is not one."* / *"Enter a positive number, or switch to a sheet."*
+- Step 4 — the save is disabled; bypassing it raises **"Amounts must be greater than zero"** / *"Zero or negative amounts make no sense."* / *"Enter a positive number, or clear the field."*
+- Step 5 — the save button reads **"Create certificate"** and the card appears.
+- Step 6 — the card reads the title `Emergency fund`, the promise **"৳300,000"**, the deadline **"30 Jun 2027"** under the label **"Deadline"**, the status **"OPEN"** and **"0 of 3 milestones"**.
+- Step 7 — the certificate's face reads **"The promise"**, the status **"Open"** and the promise figure; the ledger is headed **"Milestones"** and reads **"0 of 3 closed"**, with the tally **"0 of 3 milestones closed · the promise stands"** over three rows. The first milestone is labelled **"Opened"**.
+- Step 8 — the milestone that carries an amount states it (**"৳ 50,000"**); the milestone with none shows **"—"**, not a bare ৳.
+- Step 9 — the ledger reads **"1 of 3 closed"** and the milestone's tick is checked.
+- Step 10 — the amount at rest is a **button** — clicking it opens the row for editing and puts the caret in the field. After the edit the figure reads **"৳ 60,000"**.
+- Step 11 — a sheet whose every step is ticked is stamped **"Closed"**, and its own face reads **"Closed"** with the legend **"1 of 1"**. A certificate whose deadline has passed and whose work is still open reads **"LATE"** on its card and **"Late"** on its own face.
+- *Known gap:* PRD §9.5 and §15 require a goal's target date to be in the future, but no date field anywhere in the app rejects a past date — a certificate whose deadline has passed is simply **late**.
 
 **Automation:** `test/e2e/ui_tests/goals.spec.ts` → "FIN-G02 Goal validation and status states"
 
-### FIN-G03: Goal pace — ahead, on track and behind
+### FIN-G03: ~~Goal pace — ahead, on track and behind~~ (retired)
 
-**Type:** Positive · **Priority:** Medium
+**Status:** **Retired** by the 2026-12-04 goals redesign ("two kinds of paper"). A goal no longer keeps a saved amount, so there is nothing to compare against a planned rate — and **"Pace: Ahead"** / **"Pace: Behind"**, the per-month requirement (R5) and the whole `.goal-receipt` design were removed from the app. A goal's status is now **open**, **late** or **closed**, and that is asserted in FIN-G02. No automated test covers this ID.
 
-**Precondition:** Two goals exist with the same target amount and target date; one is saved ahead of the required pace and one behind it.
-
-**Steps:**
-1. Open **Goals** and read both cards.
-2. Read the percentage chip on each card.
-3. Open a goal that is neither complete nor expired and read its pace chip.
-
-**Test Data:** Two goals, target 50000 by 2027-06-30; one with 40000 saved, one with 5000 saved.
-
-**Expected Result:**
-- The ahead goal's card reads **"Pace: Ahead"**; the behind goal's reads **"Pace: Behind"**.
-- The ahead goal's percentage chip title reads *"62% saved vs target pace"* and the behind goal's reads *"12% saved vs target pace"*.
-- On-track, completed and expired goals hide the word "Pace" and show only the percentage chip.
-
-**Automation:** `test/e2e/ui_tests/goals.spec.ts` → "FIN-G03 Goal pace — ahead, on track and behind"
-
-### FIN-G04: A goal contribution never moves an account balance
+### FIN-G04: A goal never moves an account balance
 
 **Type:** Positive · **Priority:** High
 
@@ -891,21 +893,23 @@
 
 **Steps:**
 1. Read the balance of `Cash` on **Accounts**.
-2. Create a goal with target 50000 and contribute 5000 to it.
-3. Read the balance of `Cash` on **Accounts**.
-4. Read the **Transactions** list.
-5. Read the Home **"This month"** card.
+2. Read the Home status bar.
+3. Create a **Certificate** with the target `50000` and one milestone `Open the account` carrying the amount `5000`, and save it.
+4. Open it, tick the milestone, and close the paper by hand.
+5. Read the balance of `Cash` on **Accounts** again.
+6. Read the **Transactions** list.
+7. Read the Home status bar.
 
-**Test Data:** Contribution 5000.
+**Test Data:** Title `Cash buffer`; target 50000; milestone `Open the account`, amount 5000.
 
 **Expected Result:**
-- `Cash` still reads **৳ 5,000** before and after the contribution.
-- The **Transactions** list is empty — a contribution creates no transaction.
-- The Home **"This month"** card shows no expense from the contribution.
-- The goal's own saved figure does rise to ৳5,000, so the contribution is recorded — as plan data only.
-- This is the load-bearing assertion for R11: a contribution is a plan entry, never a ledger entry.
+- Step 5 — `Cash` still reads **৳ 5,000**, before and after.
+- Step 6 — the **Transactions** list is empty — a goal creates no transaction.
+- Step 7 — the Home status bar's **Cash** figure is unchanged.
+- Step 4 — the paper does close: the certificate's own status reads **"Closed"**. The goal's work is recorded — as plan data only.
+- This is the load-bearing assertion for R11: a goal is a plan entry, never a ledger entry. Nothing a goal does — a milestone's amount, a tick, a close — moves an account balance.
 
-**Automation:** `test/e2e/ui_tests/goals.spec.ts` → "FIN-G04 A goal contribution never moves an account balance"
+**Automation:** `test/e2e/ui_tests/goals.spec.ts` → "FIN-G04 A goal never moves an account balance"
 
 ### Debts
 
@@ -2100,9 +2104,9 @@
 **Steps:**
 1. Open any form and inspect a field's label, hint and error state.
 2. Click a label and check where the focus lands.
-3. Inspect a goal or debt progress bar.
+3. Inspect an investment progress bar.
 4. Open a confirm dialog and press **Escape**, then **Tab**.
-5. Open the goal-contribution modal and click its backdrop.
+5. Open a goal's own confirm — removing a step — and click its backdrop.
 6. Open the debt-payment modal and click its backdrop.
 7. Trigger a banner and a toast and compare their structure.
 
@@ -2113,8 +2117,9 @@
 - The hint is **hidden when an error is present** for that field, and the invalid field carries `aria-invalid` and a danger border.
 - A progress bar carries `role="progressbar"` with `aria-valuenow`, `aria-valuemin=0` and `aria-valuemax=100`, with the value clamped to 0–100.
 - A confirm dialog cancels on **Escape**, on a backdrop click and on **Cancel**; the initial focus lands on **"Cancel"**, not the destructive action.
-- The goal-contribution modal closes on a backdrop click; the debt-payment modal does **not** — only **Escape** closes it. Log the inconsistency.
+- A goal's own confirm closes on a backdrop click; the debt-payment modal does **not** — only **Escape** closes it. Log the inconsistency.
 - The banner has `role="alert"` with three stacked lines (what / why / fix) and a **"Dismiss"** button, and auto-dismisses after about 3 s (6 s for errors). The toast has `role="status"` with at most two lines (what / why) and auto-dismisses after about 1.5 s (4 s for errors).
+- *Divergence:* the goals screens no longer carry a `Field`-with-hint-and-error control (the goal target came off a `Field` onto a bare input), nor a progress bar (the goal's progress is a measured scale of cells). The conventions are asserted where they still live — on the DPS contribution modal and the investments list.
 
 **Automation:** `test/e2e/ui_tests/runtime.spec.ts` → "FIN-R03 Accessibility and UI conventions"
 

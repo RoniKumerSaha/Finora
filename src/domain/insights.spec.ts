@@ -8,7 +8,6 @@ import {
   categoryBreakdown,
   computeStats,
   debtsForInsights,
-  goalsForInsights,
   investmentsForInsights,
   investmentSummary,
   loanSummary,
@@ -155,28 +154,6 @@ describe('netWorthSeries', () => {
     const r = resolveRange('last6', new Date(Date.UTC(2026, 7, 14)));
     const { points } = netWorthSeries(state, r, 'last6');
     expect(points.length).toBe(6);
-  });
-});
-
-describe('goalsForInsights', () => {
-  it('skips completed goals and sorts by date', () => {
-    const state = makeState({
-      goals: [
-        // The figure is the sum of a goal's step amounts — goals carry
-        // no money of their own.
-        { id: 'g1', name: 'B', targetDate: '2026-12-01', createdAt: '2026-01-01',
-          steps: [{ id: 's1', label: 'one', done: false, amount: 100, createdAt: '2026-01-01' }] },
-        { id: 'g2', name: 'A', targetDate: '2026-09-01', createdAt: '2026-01-01',
-          steps: [{ id: 's2', label: 'one', done: false, amount: 200, createdAt: '2026-01-01' }] },
-        // "Done" is closed by hand — the escape hatch for a sheet the
-        // user finished without ticking every step.
-        { id: 'g3', name: 'Done', targetDate: '2026-01-01', createdAt: '2026-01-01',
-          closedAt: '2026-01-01',
-          steps: [{ id: 's3', label: 'one', done: false, amount: 100, createdAt: '2026-01-01' }] },
-      ],
-    });
-    const rows = goalsForInsights(state, new Date(Date.UTC(2026, 7, 14)));
-    expect(rows.map(r => r.name)).toEqual(['A', 'B']);
   });
 });
 

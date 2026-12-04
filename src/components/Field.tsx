@@ -183,7 +183,7 @@ export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputE
  */
 export const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(
   function DateInput(props, ref) {
-    const { className, type = 'date', ...rest } = props;
+    const { className, type = 'date', onFocus, onBlur, ...rest } = props;
     const localRef = useRef<HTMLInputElement | null>(null);
     const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -206,13 +206,24 @@ export const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
     }
 
     return (
-      <div className="date-input">
+      /* The wrapper is a SPAN, not a div: the field is used inside
+         inline rows (a goal's step, a ledger line), and a block
+         element inside a paragraph or a span breaks the flow of
+         whatever it is sitting in. The span is styled as a flex box
+         by `.date-input`, so it still lays out as it always did. */
+      <span className="date-input">
         <input
           {...rest}
           ref={setRef}
           type={type}
-          onFocus={() => setPickerOpen(true)}
-          onBlur={() => setPickerOpen(false)}
+          onFocus={e => {
+            setPickerOpen(true);
+            onFocus?.(e);
+          }}
+          onBlur={e => {
+            setPickerOpen(false);
+            onBlur?.(e);
+          }}
           className={[INPUT_BASE, 'date-input__field', className || ''].join(' ')}
         />
         <button
@@ -231,10 +242,51 @@ export const DateInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLIn
               stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
           </svg>
         </button>
-      </div>
+      </span>
     );
   },
 );
+
+/**
+ * A date field whose empty state says "by…" instead of "mm/dd/yyyy".
+ *
+ * A native date input with no value shows the browser's own
+ * placeholder — "mm/dd/yyyy" — which is a form control announcing
+ * itself, not a date anyone wrote. On a sheet, where every other
+ * column prints a fact or says nothing at all, that grey
+ * "mm/dd/yyyy" is noise: it reads as a filled-in field with a
+ * nonsense date in it.
+ *
+ * So the empty state here is a quiet "by…" — the same word the
+ * sheet's own date column uses, so the add row and the finished
+ * rows read as one column.
+ *
+ * The real input is still there, underneath the label — the label is
+ * the field's own placeholder, drawn in the field's own ink, and the
+ * native segments take over the moment a date is chosen.
+ */
+export const OptionalDateInput = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { emptyLabel?: string }
+>(function OptionalDateInput({ emptyLabel = 'by…', className, value, ...rest }, ref) {
+  const empty = value == null || value === '';
+  return (
+    <span className={['opt-date', empty ? 'is-empty' : '', className || ''].join(' ')}>
+      <DateInput
+        {...rest}
+        ref={ref}
+        type="date"
+        value={value ?? ''}
+        className="opt-date__field"
+      />
+      {empty && (
+        <span className="opt-date__label" aria-hidden>
+          {emptyLabel}
+        </span>
+      )}
+    </span>
+  );
+});
 
 /** Large "amount" input — used in add screens (32px font, primary color). */
 export function AmountInput(props: InputHTMLAttributes<HTMLInputElement>) {

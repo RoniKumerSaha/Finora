@@ -109,6 +109,10 @@ export const goalSchema = z.object({
   name: requiredString('Goal title').max(120),
   notes: z.string().optional(),
   steps: z.array(goalStepSchema).optional(),
+  // The promise's amount. Optional — and it is what decides the KIND
+  // of paper the goal is printed on: present → a certificate,
+  // absent → a sheet.
+  target: z.coerce.number().refine(positive, { message: 'Target must be greater than zero.' }).optional(),
   targetDate: z.string().optional(),
 });
 export type GoalInput = z.infer<typeof goalSchema>;

@@ -23,13 +23,7 @@ import {
   daysBetween,
   debtOutstanding,
   debtPaidSoFar,
-  goalProgress,
-  goalSaved,
-  goalTarget,
-  goalRequiredPerMonth,
   isDebtCompleted,
-  isGoalCompleted,
-  isGoalExpired,
   investmentMaturityValueTyped,
   daysToMaturity,
   dpsPaidOutSoFar,
@@ -543,61 +537,6 @@ export function homeTrendSeries(
   }
 
   return buckets;
-}
-
-// ---------- Goals widget ----------
-
-export interface GoalRow {
-  id: string;
-  name: string;
-  target: number;
-  saved: number;
-  pct: number; // 0..100
-  remaining: number;
-  requiredPerMonth: number;
-  targetDate: string;
-  perMonthLabel: string;
-  status: 'on-track' | 'behind' | 'expired';
-}
-
-/**
- * Active goals only. Sort by closest deadline first.
- */
-export function goalsForInsights(state: StateLike, now: Date = new Date()): GoalRow[] {
-  const rows: GoalRow[] = [];
-  for (const g of state.goals) {
-    const saved = goalSaved(g);
-    if (isGoalCompleted(g, saved)) continue;
-    // A goal with no figure has no money story to tell, so it has no
-    // row in the insights widget — that widget is about savings.
-    // The figure is the sum of the goal's steps' amounts.
-    const target = goalTarget(g);
-    if (target <= 0) continue;
-    const remaining = Math.max(0, target - saved);
-    const required = goalRequiredPerMonth(g, saved, now);
-    const pct = Math.round(goalProgress(g, saved) * 100);
-    const expired = isGoalExpired(g, now);
-    const status: GoalRow['status'] = expired ? 'expired' : 'on-track';
-    const perMonthLabel = required === Infinity
-      ? '— past due —'
-      : required === 0
-        ? '— done —'
-        : `${Math.round(required).toLocaleString('en-IN')} / mo`;
-    rows.push({
-      id: g.id,
-      name: g.name,
-      target,
-      saved,
-      pct,
-      remaining,
-      requiredPerMonth: required,
-      targetDate: g.targetDate ?? '',
-      perMonthLabel,
-      status,
-    });
-  }
-  rows.sort((a, b) => a.targetDate.localeCompare(b.targetDate));
-  return rows;
 }
 
 // ---------- Debts widget ----------

@@ -39,10 +39,21 @@
  * ## FIN-R03's known gaps
  *
  * The manual case says the debt-payment modal does NOT close on a
- * backdrop click, while the goal-contribution modal does. Both
- * modals ship a backdrop `<button onClick={onClose}>` — so the
- * build's behaviour is asserted as it is, and the inconsistency is
- * recorded rather than asserted as a defect that is not there.
+ * backdrop click, while the goal's own confirm does. Both ship a
+ * backdrop `<button onClick={onClose}>` — so the build's behaviour is
+ * asserted as it is, and the inconsistency is recorded rather than
+ * asserted as a defect that is not there.
+ *
+ * ⚠️ Two of the conventions this case walks used to be asserted on
+ * the GOALS screen and no longer can be, after the 2026-12-04
+ * redesign:
+ *
+ *   · the `Field` hint/error pair — the goal target came off a
+ *     `Field` and onto a bare input, so the convention is now
+ *     asserted on the DPS contribution modal, which still has it;
+ *   · the `role="progressbar"` — goals replaced their progress bar
+ *     with a measured scale of cells, so the convention is now
+ *     asserted on the investments list, which still has one.
  */
 import { expect, test, chromium } from '@playwright/test';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -51,6 +62,7 @@ import { join } from 'node:path';
 import { A11yPage } from '../pages/A11yPage';
 import { GoalsPage } from '../pages/GoalsPage';
 import { DebtsPage } from '../pages/DebtsPage';
+import { InvestmentsPage } from '../pages/InvestmentsPage';
 import { OnboardingPage } from '../pages/OnboardingPage';
 import { TransactionsPage } from '../pages/TransactionsPage';
 import { ConfirmDialog } from '../pages/component/ConfirmDialog';
@@ -96,6 +108,7 @@ test.describe('Runtime', () => {
   let a11y: A11yPage;
   let goals: GoalsPage;
   let debts: DebtsPage;
+  let investments: InvestmentsPage;
   let confirm: ConfirmDialog;
   let feedback: Feedback;
 
@@ -103,6 +116,7 @@ test.describe('Runtime', () => {
     a11y = new A11yPage(page);
     goals = new GoalsPage(page);
     debts = new DebtsPage(page);
+    investments = new InvestmentsPage(page);
     confirm = new ConfirmDialog(page);
     feedback = new Feedback(page);
   });
@@ -424,7 +438,7 @@ test.describe('Runtime', () => {
     await test.step('Each label is programmatically associated with its control', async () => {
       await goals.gotoAdd();
 
-      const label = a11y.labelFor('Name');
+      const label = a11y.labelFor('Title');
       await expect(label).toHaveCount(1);
 
       // The label points at the control…
@@ -435,33 +449,56 @@ test.describe('Runtime', () => {
 
       // …and clicking it moves the focus to that control.
       await label.click();
-      await expect(goals.nameInput).toBeFocused();
+      await expect(goals.titleInput).toBeFocused();
     });
 
     await test.step('The hint is hidden when an error is present, and the field is marked invalid', async () => {
-      // The Target amount field carries a hint. The form starts with
-      // an EMPTY target, which is already invalid — so the hint is
-      // already hidden and the error is already showing. A VALID
-      // target is what makes the hint appear, and clearing it again
-      // is what makes the hint go.
-      await goals.targetAmountInput.fill('50000');
+      // The DPS contribution modal's Amount field carries BOTH a hint
+      // (the plan's monthly figure) and an error (a non-positive
+      // amount), so it is where the `Field` convention is visible:
+      // the hint shows while the amount is good and the error takes
+      // its place when it is not.
+      //
+      // ⚠️ The goals screen no longer carries such a field — the
+      // 2026-12-04 redesign took the goal target off a `Field` and
+      // onto a bare input — so the convention is asserted where it
+      // still lives.
+      const dps = state.investments.find((i) => i.type === 'dps');
+      expect(dps).toBeTruthy();
 
-      const targetHint = a11y.fieldHint('Target amount');
-      await expect(targetHint).toBeVisible();
-      await expect(a11y.fieldError('Target amount')).toHaveCount(0);
-      await expect(goals.targetAmountInput).not.toHaveAttribute('aria-invalid', 'true');
+      await investments.openInvestment(dps?.name as string);
+      await investments.addContributionButton.click();
+      await investments.contributionDialog.waitFor({ state: 'visible' });
+
+      // A valid amount: the hint is there and no error is.
+      await investments.contributionAmountInput.fill('5000');
+
+      const planHint = a11y.fieldHint('Amount');
+      await expect(planHint).toBeVisible();
+      await expect(a11y.fieldError('Amount')).toHaveCount(0);
+      await expect(investments.contributionAmountInput).not.toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
 
       // Now clear it — the error appears and the hint must go.
-      await goals.targetAmountInput.fill('');
-      await goals.targetAmountInput.blur();
+      await investments.contributionAmountInput.fill('');
+      await investments.contributionAmountInput.blur();
 
-      await expect(a11y.fieldError('Target amount')).toBeVisible();
-      await expect(targetHint).toHaveCount(0);
-      await expect(goals.targetAmountInput).toHaveAttribute('aria-invalid', 'true');
+      await expect(a11y.fieldError('Amount')).toBeVisible();
+      await expect(planHint).toHaveCount(0);
+      await expect(investments.contributionAmountInput).toHaveAttribute(
+        'aria-invalid',
+        'true',
+      );
     });
 
     await test.step('A progress bar carries role="progressbar" with a 0–100 range', async () => {
-      await goals.goto();
+      // ⚠️ The goals screen no longer carries a progress bar — the
+      // 2026-12-04 redesign replaced it with a measured scale of
+      // cells — so the convention is asserted on the investments
+      // list, which still has one.
+      await investments.goto();
 
       const bar = a11y.progressBars.first();
       await expect(bar).toHaveCount(1);
@@ -504,19 +541,31 @@ test.describe('Runtime', () => {
       await confirm.cancel();
 
       // The goal survived all three cancellations.
-      await expect(goals.detailHeading).toBeVisible();
+      await expect(goals.screenHeading).toBeVisible();
     });
 
-    await test.step('The goal-contribution modal closes on a backdrop click', async () => {
+    await test.step('The goal\'s own confirm closes on a backdrop click', async () => {
+      // ⚠️ The goal-contribution modal is GONE — the 2026-12-04
+      // redesign deleted contributions from goals altogether. The
+      // goal's remaining confirm — the step-removal dialog — is
+      // checked here instead: it is the same `role="dialog"` portal
+      // with the same backdrop button.
+      //
+      // The seeded first goal ("Emergency fund") carries a target, so
+      // it is a CERTIFICATE, and a certificate's rows are milestones.
+      const goal = state.goals[0];
+      const milestone = goal?.steps?.[0]?.label;
+      expect(milestone).toBeTruthy();
+
       await goals.goto();
-      await goals.card(state.goals[0]?.name ?? '').click();
+      await goals.card(goal?.name ?? '').click();
       await goals.screenHeading.waitFor({ state: 'visible' });
 
-      await goals.addContributionButton.click();
-      await expect(goals.contributionDialog).toBeVisible();
+      await goals.milestoneDeleteButton(milestone as string).click();
+      await expect(confirm.dialog).toBeVisible();
 
-      await a11y.clickModalBackdrop(goals.contributionDialog);
-      await expect(goals.contributionDialog).toHaveCount(0);
+      await a11y.clickModalBackdrop(confirm.dialog);
+      await expect(confirm.dialog).toHaveCount(0);
     });
 
     await test.step('The debt-payment modal also closes on a backdrop click', async () => {

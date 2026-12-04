@@ -55,8 +55,14 @@ const PAGES: Record<HelpTopic, HelpPage> = {
       <>
         <p>A goal is a document, not a savings pot. You write down what you are doing, and
         you break it into steps you can tick off — "book the bus", "ask my brother", "pack".</p>
-        <p>Most goals have no number on them at all. If yours does, add a figure and we will
-        show it on the sheet; your account balances are never changed by a goal.</p>
+        <p>Goals print two kinds of paper. A goal with no target is a <b>sheet</b> — a note,
+        with a checklist under it and no money on it anywhere. A goal with a ৳ target is a
+        <b> certificate</b> — a promise with an amount and a deadline, and its steps become
+        the milestones of that promise.</p>
+        <p>There is no type to choose. Fill in the target and the goal becomes a certificate;
+        clear it and it goes back to being a sheet. A goal never moves your account balances
+        and never creates a transaction — the target is what you said you would do, not a
+        running total we keep for you.</p>
       </>
     ),
   },
