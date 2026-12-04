@@ -25,6 +25,7 @@ import * as plans from '../domain/plans';
 import { fmtBDT, fmtDateShort } from '../lib/format';
 import { daysBetween, today } from '../domain/math';
 import { eventToneStyle, eventKindLabel, eventTone, DEFAULT_EVENT_TONE, kitForTone } from '../lib/eventTone';
+import { eventStampParts } from '../lib/eventStamp';
 import { EVENT_KIT_LABELS, PRESET_EVENT_CATEGORIES } from '../lib/categoryEmoji';
 import type { EventTone } from '../domain/types';
 import { Button } from '../components/Button';
@@ -230,7 +231,11 @@ export function EventPlanScreen() {
       )}
 
       {sorted.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        /* A ticket is a WIDE document — the body needs room for the
+           name and the date, and the stub needs room for a
+           crore-plus figure on one line. Two of them side by side
+           would crush both, so the list is ONE column. */
+        <div className="event-ticket-list">
           {sorted.map(ev => (
             <EventPlanCard
               key={ev.id}
@@ -248,12 +253,37 @@ export function EventPlanScreen() {
 }
 
 /**
- * One event, as a ticket stub.
+ * How many costs the card's body shows.
  *
- * The same paper as the detail screen's ticket, folded down: the
- * name and the date at the top, the money in the middle, the
- * countdown punched into the foot. A perforated edge runs down the
- * left so the card reads as a torn stub rather than a plain box.
+ * FIVE, because the card is a ticket and a ticket's body carries an
+ * itinerary. The event's itinerary is its costs — so the first few
+ * sit here, each with its date, and the rest are counted in the
+ * foot.
+ *
+ * The card is narrow (it is one of TWO on a row), so a cost row is
+ * a single line: its name on the left, its date on the right. Five
+ * of them fit in the space the money half takes on the other side of
+ * the perforation, so the two halves of the card end up the same
+ * height and neither one opens a hole in itself.
+ *
+ * The full list is one tap away on the detail screen.
+ */
+const MAX_CARD_COSTS = 5;
+
+/**
+ * One event, as a TICKET.
+ *
+ * The list card is the detail screen's ticket, folded down to the
+ * size of a card: the BODY carries the event — its name, its date,
+ * its first few costs — and the STUB carries the money, torn off
+ * along a perforation.
+ *
+ * It is NARROW. The card used to span the whole page, one to a row,
+ * which meant each event was a wide sheet with a stub at one end and
+ * a great deal of paper in between. It is now the width of a
+ * half-row, so two of them sit side by side — and at that width the
+ * cost rows are ONE line each: the name on the left, the date on the
+ * right.
  *
  * The Delete button is a SIBLING of the link, not a child — a
  * button inside an anchor is invalid HTML and the click would
@@ -270,121 +300,259 @@ function EventPlanCard({
 }) {
   const ledger = plans.summariseEventLedger(ev);
   const days = daysBetween(todayISO, ev.eventDate);
+  const updateEventCategory = useStore(s => s.updateEventCategory);
 
   // The stamp's word — what KIND of occasion this is. The event's
   // own stored type, when it has one; otherwise the name's guess.
   const kindLabel = eventKindLabel(ev.type, ev.emoji, ev.name);
 
-  const countClass = [
-    'event-card__countn',
-    days > 0 && days <= 7 ? 'event-card__countn--soon' : days < 0 ? 'event-card__countn--past' : '',
+  // The countdown's own colour: a week away is soon, today is now,
+  // and a date that has passed is a warning.
+  const punchClass = [
+    'event-punch__n',
+    days > 0 && days <= 7 ? 'event-punch__n--soon'
+      : days > 0 ? '' : days === 0 ? 'event-punch__n--now' : 'event-punch__n--past',
   ].join(' ');
 
-  const statusText = ledger.overdueCount > 0
-    ? `${ledger.overdueCount} overdue`
-    : ledger.dueSoonCount > 0
-      ? `${ledger.dueSoonCount} due soon`
-      : `${ledger.rows.length} ${ledger.rows.length === 1 ? 'cost' : 'costs'}`;
+  /* Tick a cost off, right on the card.
 
-  const statusClass = [
-    'event-card__status',
-    ledger.overdueCount > 0 ? 'event-card__status--overdue' : ledger.dueSoonCount > 0 ? 'event-card__status--soon' : '',
-  ].join(' ');
+     The card is the place the user LOOKS at the itinerary, so it is
+     the place they should be able to say "this one is done" — the
+     answer belongs beside the thing it answers.
+
+     The box is the COARSE answer: this cost is paid, stop asking.
+     A cost whose line items are all ticked is already settled by
+     the finer route, and the box shows that too — so the card and
+     the detail sheet never disagree about whether a cost is paid.
+
+     Un-ticking clears the flag. A cost settled by its items stays
+     settled, because its items really are ticked — the box is only
+     ever the coarse override. */
+  function onTogglePaid(catId: string, flagSet: boolean) {
+    /* The box is checked when the cost is settled, by either route.
+       Ticking it SETS the coarse flag; un-ticking it CLEARS the flag.
+
+       A cost settled by its line items — every one of them ticked on
+       the detail sheet — is still settled after the flag is cleared,
+       because its items really are ticked. The box is the coarse
+       override on top of the granular truth, not a replacement for
+       it, so the card and the sheet never disagree. */
+    updateEventCategory(ev.id, catId, { paid: flagSet ? false : true });
+  }
+
+  /* The costs the card SHOWS.
+
+     A SETTLED cost is struck through, not hidden. The itinerary on a card is
+     the work still to do — but a PAID cost is not hidden from it.
+     It is struck through with its box ticked, because the strike IS
+     the information: the user can see at a glance which lines of the
+     itinerary are finished and which are still to do. That is a fact
+     worth showing, not noise to be hidden.
+
+     The only costs that do NOT appear are the ones pushed past the
+     five-row cap, and those are counted in the "+N more" line.
+
+     The stub still carries a paid cost's money in the Total — the
+     ticket does not forget it — but it is no longer owed, so it
+     drops out of "Still to pay". */
+  const visibleRows = ledger.rows;
+  /* The "+N more" line counts only the costs pushed past the cap by
+     the five-row limit. */
+  const hiddenCount = Math.max(0, visibleRows.length - MAX_CARD_COSTS);
 
   return (
-    <div className="event-card" style={eventToneStyle(ev.type, ev.emoji, ev.name)}>
-      {/* The perforated edge down the card's left. */}
-      <span aria-hidden className="event-card__perf" />
+    <article className="event-ticket event-ticket--card" style={eventToneStyle(ev.type, ev.emoji, ev.name)}>
+      {/* ── THE BODY — the event itself ───────────────────────── */}
+      <div className="event-ticket__body">
+        <div className="event-ticket__head">
+          <div className="min-w-0">
+            {/* The TITLE, alone.
 
-      <Link to={`/plan/event/${ev.id}`} className="event-card__link">
-        {/* ── SECTION ONE — the event: who, when, how long ── */}
-        <div className="event-card__head">
-          <div className="event-card__top">
-            <div className="min-w-0">
-              {/* The TITLE, alone.
-
-                  The emoji used to sit in front of the name. It was
-                  a second, louder way of saying the same thing the
-                  title already says — and it crowded the left edge,
-                  pushing the title into the middle of the card where
-                  it has to compete with the date and the countdown
-                  for attention. So the title stands on its own, and
-                  the emoji's job — saying what KIND of occasion this
-                  is — is done by the stamp. */}
-              <div className="event-card__name">{ev.name}</div>
-              <div className="event-card__when">
-                <b>{fmtDateShort(ev.eventDate)}</b> <span>{ev.eventDate.slice(0, 4)}</span>
-              </div>
+                The emoji used to sit in front of the name. It was a
+                second, louder way of saying the same thing the title
+                already says — and it crowded the left edge, pushing
+                the title into the middle of the card where it has to
+                compete with the date and the countdown for
+                attention. So the title stands on its own, and the
+                emoji's job — saying what KIND of occasion this is —
+                is done by the stamp. */}
+            <div className="event-ticket__name">{ev.name}</div>
+            <div className="event-ticket__when">
+              {fmtDateShort(ev.eventDate)} {ev.eventDate.slice(0, 4)}
             </div>
+          </div>
 
-            {/* The corner: the DELETE cross on top, the STAMP under
-                it.
+          {/* The corner: the STAMP.
 
-                The stamp used to sit ABOVE the title, on its own
-                line, where it read as a button floating over the
-                card and pushed the title down. In the corner it is
-                what a stamp on a form actually is — the mark at the
-                top edge — and it leaves the title the whole left
-                side of the card to itself.
+              The stamp used to sit ABOVE the title, on its own line,
+              where it read as a button floating over the card and
+              pushed the title down. In the corner it is what a stamp
+              on a form actually is — the mark at the top edge — and
+              it leaves the title the whole left side of the card to
+              itself.
 
-                It sits UNDER the delete cross so the two marks stack
-                in one column at the card's edge, and the cross —
-                the only thing on the card you can act on — is the
-                one you reach for first.
+              It sits at the TOP of the corner, on the same line as
+              the title's first row, because that is where a stamp
+              belongs: it is the document's own mark, and it reads as
+              one only when it is level with the thing it stamps.
 
-                There is always a word. A plain occasion is the
-                GENERAL one — "GENERAL" is true of every event that
-                is not one of the four specific kinds, and unlike a
-                stamp built from the event's own name ("ASD", "TAX
-                RETURN") it is never nonsense. */}
-            <div className="event-card__corner">
+              There is always a word. A plain occasion is the GENERAL
+              one — "GENERAL" is true of every event that is not one
+              of the four specific kinds, and unlike a stamp built
+              from the event's own name ("ASD", "TAX RETURN") it is
+              never nonsense. */}
+          <div className="event-ticket__corner">
+            {kindLabel && (
+              <span className="event-ticket__stamp event-ticket__stamp--open">{kindLabel}</span>
+            )}
+          </div>
+        </div>
+
+        {/* The itinerary — the event's costs.
+
+            A ticket's body carries an itinerary, and the event's
+            itinerary is its costs. Each row is ONE line: a tick box,
+            the cost's name, then its date on the right. The card is
+            narrow — it is one of two on a row — so a row with the
+            money on it as well would wrap, and the body would grow
+            taller than the money half beside it.
+
+            The body's own height is what decides the card's height,
+            and the stub beside it has three facts to print. Five
+            costs is what keeps the two halves near enough the same
+            height that neither one opens a hole in itself. */}
+        <div className="event-ticket__costs">
+          {visibleRows.slice(0, MAX_CARD_COSTS).map(row => {
+            const stamp = eventStampParts(row);
+            return (
+            <div
+              key={row.cat.id}
+              className={[
+                'event-ticket__cost',
+                row.settled ? 'event-ticket__cost--paid' : '',
+                stamp.tone === 'past' ? 'event-ticket__cost--overdue' : '',
+              ].join(' ')}
+            >
+              {/* The tick box.
+
+                  It is the card's own verb: this cost is paid. The
+                  box shows ticked when the cost is settled, whether
+                  that happened here or on the detail sheet — so the
+                  card never contradicts the sheet it opens.
+
+                  The box is a SIBLING of the card's link, not a
+                  child of it — a button inside an anchor is invalid
+                  HTML and the click would navigate as well as tick. */}
               <button
                 type="button"
-                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(ev.id); }}
-                className="event-card__del"
-                aria-label={`Delete ${ev.name}`}
-                title={`Delete ${ev.name}`}
+                onClick={(e) => { e.preventDefault(); e.stopPropagation(); onTogglePaid(row.cat.id, row.cat.paid === true); }}
+                aria-pressed={row.settled}
+                aria-label={`Mark ${row.cat.name} as ${row.settled ? 'not paid' : 'paid'}`}
+                className={['event-ticket__tick', row.settled ? 'event-ticket__tick--on' : ''].join(' ')}
               >
-                <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden>
-                  <path d="M3 3 L11 11 M11 3 L3 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+                <svg width="9" height="9" viewBox="0 0 10 10" fill="none" aria-hidden>
+                  <path d="M1.5 5.2 L4 7.6 L8.5 2.6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              {kindLabel && <span className="event-card__stamp">{kindLabel}</span>}
+              {/* The cost's NAME.
+
+                  It turns RED when the cost is overdue — past its date
+                  and still unpaid. That is the one thing on the card
+                  that needs the user now, and it has to be findable
+                  without opening the event.
+
+                  The card prints NO DATE. The date is on the detail
+                  sheet, where there is room for it; on a card that is
+                  half a sheet wide, a date is a column of noise that
+                  pushes the names out. So the card says what it can
+                  say in one word — this one is late — and leaves the
+                  when to the sheet.
+
+                  The judgement itself still comes from ONE place —
+                  `lib/eventStamp.ts` — the same helper the sheet
+                  uses, so the card and the sheet can never disagree
+                  about whether a cost is overdue. */}
+              <span className="event-ticket__costn">{row.cat.name}</span>
             </div>
+            );
+          })}
+          {visibleRows.length === 0 && (
+            <div className="event-ticket__cost event-ticket__cost--more">
+              <span className="event-ticket__costn event-ticket__costn--none">No costs yet</span>
+            </div>
+          )}
+          {hiddenCount > 0 && (
+            <div className="event-ticket__cost event-ticket__cost--more">
+              <span className="event-ticket__costn event-ticket__costn--more">
+                +{hiddenCount} more
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ── THE STUB — the money, torn off along the perforation ── */}
+      <div className="event-ticket__stub">
+        <div className="event-punch">
+          <div className="event-punch__k">
+            {days >= 0 ? 'Days left' : 'Days past'}
           </div>
-
-          {/* The countdown — a FIGURE, not a picture.
-
-              The card used to punch a row of little holes along its
-              foot, forty of them when the event was months away.
-              They read as noise, they ran the width of the card,
-              and they pushed the countdown figure into the far
-              corner where nothing else was.
-
-              Now the card reads as a stack on the left: the NAME,
-              the DATE under it, and the DAYS TO GO under that —
-              three lines descending from the title, which is how a
-              person reads a name, a date and a countdown. The
-              status rides with the countdown. */}
-          <div className="event-card__count">
-            <span className={countClass}>{days === 0 ? 'Today' : Math.abs(days)}</span>
-            <span className="event-card__countk">{days >= 0 ? 'days to go' : 'days past'}</span>
-            <span className={statusClass}>{statusText}</span>
+          <div className={punchClass}>
+            {/* The figure is wrapped so the number and the unit are
+                two real boxes — a bare text node in a flex row is an
+                anonymous item, which cannot be measured and cannot be
+                given a width of its own. */}
+            <span className="event-punch__v">
+              {days === 0 ? 'Today' : Math.abs(days)}
+            </span>
           </div>
+          {days > 0 && (
+            <div className="event-punch__d">to go</div>
+          )}
         </div>
 
-        {/* ── SECTION TWO — the fare ── */}
-        <div className="event-card__figures">
-          <div className="event-card__fig">
-            <span className="event-card__figk">Total</span>
-            <span className="event-card__fign">{fmtBDT(ledger.total)}</span>
+        <div className="event-stubmoney">
+          <div className="event-stubrow">
+            <span className="event-stubrow__k">Total</span>
+            <span className="event-stubrow__n">{fmtBDT(ledger.total)}</span>
           </div>
-          <div className="event-card__fig">
-            <span className="event-card__figk">Still to pay</span>
-            <span className="event-card__fign event-card__fign--accent">{fmtBDT(ledger.left)}</span>
+          <div className="event-stubrow event-stubrow--big">
+            <span className="event-stubrow__k">Still to pay</span>
+            <span className="event-stubrow__n">{fmtBDT(ledger.left)}</span>
           </div>
         </div>
-      </Link>
-    </div>
+      </div>
+
+      {/* The link covers the whole ticket, and sits UNDER the delete
+          cross — so the card is one big target, and the cross is
+          still the only thing on it you can act on. */}
+      <Link
+        to={`/plan/event/${ev.id}`}
+        className="event-ticket__link"
+        aria-label={`${ev.name}. ${kindLabel}. ${fmtBDT(ledger.total)} total, ${fmtBDT(ledger.left)} still to pay.`}
+      />
+
+      {/* The delete cross, in the card's TOP RIGHT corner.
+
+          A CONTROL, not a mark: it sits on the card's own edge, out
+          of the document's content, and it shows itself only when
+          the card is reached for — so a list of tickets is not a
+          list of crosses.
+
+          It is a SIBLING of the link — a button inside an anchor is
+          invalid HTML, and the click would navigate as well as
+          delete. */}
+      <button
+        type="button"
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); onDelete(ev.id); }}
+        className="event-ticket__del"
+        aria-label={`Delete ${ev.name}`}
+        title={`Delete ${ev.name}`}
+      >
+        <svg width="12" height="12" viewBox="0 0 14 14" fill="none" aria-hidden>
+          <path d="M3 3 L11 11 M11 3 L3 11" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      </button>
+    </article>
   );
 }

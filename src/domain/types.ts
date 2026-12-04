@@ -250,6 +250,15 @@ export interface PlanCategory {
   tone?: 'primary' | 'accent' | 'info' | 'warn' | 'violet' | 'danger' | 'success';
   /** Set aside: stays in the plan but stops counting toward the Total. */
   aside?: boolean;
+  /** The user has PAID this cost in full.
+   *
+   *  This is the coarse, one-box answer: "this is done, stop asking
+   *  me about it". It exists because a cost with no line items has
+   *  nothing to tick, and a cost whose line items are all ticked is
+   *  already settled by a different route (see `settled` in
+   *  `summariseEventLedger`). The two are read together: a cost is
+   *  paid when this flag is set OR every one of its items is done. */
+  paid?: boolean;
   /** Optional sub-label, e.g. "Monthly · Housing". */
   group?: string;
 }

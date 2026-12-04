@@ -59,14 +59,14 @@ export class EventPlansPage extends BasePage {
       .getByRole('button', { name: /\+ ?New event/ });
   }
 
-  /** Every event card — a ticket stub on the list. */
+  /** Every event card — a TICKET on the list. */
   get cards(): Locator {
-    return this.page.locator('.event-card');
+    return this.page.locator('.event-ticket--card');
   }
 
   /** An event card, by its name. */
   card(name: string): Locator {
-    return this.page.locator('.event-card').filter({ hasText: name }).first();
+    return this.page.locator('.event-ticket--card').filter({ hasText: name }).first();
   }
 
   /** The empty-state heading. */
@@ -93,14 +93,13 @@ export class EventPlansPage extends BasePage {
   }
 
   /**
-   * An event card's date line — "15 Jun 2030 · N days to go".
+   * An event card's date line — "15 Jun 2030 · N overdue".
    *
-   * The date and the relative-day phrase are one string, so the whole
-   * line is matched. For a past-dated event the app swaps the phrase
-   * for "N days past".
+   * The date and the overdue count are one string, so the whole line
+   * is matched.
    */
   cardDateLine(name: string): Locator {
-    return this.card(name).locator('.event-card__when');
+    return this.card(name).locator('.event-ticket__when');
   }
 
   /**
@@ -110,22 +109,47 @@ export class EventPlansPage extends BasePage {
    * so both figures land on the card's ONE right edge.
    */
   cardTotal(name: string): Locator {
-    return this.card(name).locator('.event-card__fign').first();
+    return this.card(name).locator('.event-stubrow:not(.event-stubrow--big) .event-stubrow__n').first();
   }
 
   /** An event card's "Still to pay" figure. */
   cardStillToPay(name: string): Locator {
-    return this.card(name).locator('.event-card__fign').nth(1);
+    return this.card(name).locator('.event-stubrow--big .event-stubrow__n').first();
   }
 
-  /** An event card's status line — "N overdue" / "N due soon" / "N costs". */
-  cardStatus(name: string): Locator {
-    return this.card(name).locator('.event-card__status');
-  }
-
-  /** An event card's countdown figure. */
+  /**
+   * An event card's countdown figure.
+   *
+   * The countdown lives on the card's STUB, and its figure is the
+   * number in `.event-punch__v` — the unit ("DAYS") sits beside it
+   * in `.event-punch__u`.
+   */
   cardCountdown(name: string): Locator {
-    return this.card(name).locator('.event-card__countn');
+    return this.card(name).locator('.event-punch__v').first();
+  }
+
+  /**
+   * An event card's KIND stamp — "WEDDING" / "TRIP" / "PARTY" /
+   * "RELIGIOUS" / "GENERAL".
+   */
+  cardStamp(name: string): Locator {
+    return this.card(name).locator('.event-ticket__stamp').first();
+  }
+
+  /**
+   * An event card's costs — the rows in the body, each with a name,
+   * a figure and a date.
+   */
+  cardCostRows(name: string): Locator {
+    return this.card(name).locator('.event-ticket__cost');
+  }
+
+  /**
+   * An event card's overdue count — the red "N overdue" that rides
+   * with the date.
+   */
+  cardOverdue(name: string): Locator {
+    return this.card(name).locator('.event-ticket__overdue').first();
   }
 
   // ── Create form ──

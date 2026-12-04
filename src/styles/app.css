@@ -6829,11 +6829,26 @@ main > * {
      figure's middle, not its baseline. */
   transform: translateY(-1px);
 }
+/* The countdown's warnings, in the colours that CLEAR the stub.
+
+   The countdown figure stands on the stub's deep tone wash, not on
+   the sheet — and `--danger` and `--warn` are tuned for the sheet.
+   Measured against the four washes, `--danger` came out at 4.20:1 on
+   the amber wash, 4.48:1 on sky and 4.49:1 on violet: under the
+   4.5:1 floor on three of the four occasions.
+
+   So the stub's countdown uses the LIFTED variants the app already
+   keeps for exactly this job — `--danger-title` (5.68:1 at the worst
+   tone) and `--warn`, which clears 6.47:1. The hue is unchanged; only
+   the step up the ramp is.
+
+   `--warn` was already safe at every tone — it just moves here with
+   the rest of the countdown, so the three states read as one set. */
 .event-punch__n--soon { color: var(--warn); }
 /* "Today" is common ink — the day itself is not an occasion, and the
    tone already says what kind of occasion this is. */
 .event-punch__n--now { color: var(--ink); }
-.event-punch__n--past { color: var(--danger); }
+.event-punch__n--past { color: var(--danger-title); }
 
 /* ---- The stub's money ----
 
@@ -7769,450 +7784,540 @@ main > * {
 .event-hint--past b { color: var(--danger-title); }
 
 /* ============================================================
-   THE EVENT CARD (.event-card)
+   THE EVENT LIST CARD (.event-ticket--card)
 
-   The LIST screen's ticket — the same paper, folded. Each event
-   is a stub you can tear off: the name and the date at the top,
-   the countdown punched at the foot, and the money in the middle.
+   2026-12-04 — THE LIST CARD IS THE TICKET. The list screen's card
+   used to be a different document from the one the event opens
+   into: a stub with a perforated LEFT edge, the countdown buried
+   in the middle of the head, and the money in a block at the
+   bottom.
 
-   2026-12-03 — THE STAMPED CARD. The paper stays NEUTRAL; the
-   event's colour is carried by a small RUBBER STAMP in the head —
-   the same stamp language the goal sheets, the certificates and the
-   debts already speak. The planner joins an existing family of
-   documents rather than inventing a sixth one.
+   Now the list card IS the detail screen's ticket, folded down to
+   the size of a card. The BODY on the left carries the event — the
+   name, the serial, the date, the stamp — and the STUB on the right
+   carries the money, torn off along a perforation. A card and the
+   ticket it opens are now the same object at two sizes, which is
+   what the rest of the app already does: the investment list and
+   the investment detail are both certificates, and the debt list
+   and the debt detail are both slips.
 
-   WHY a stamp and not a wash. A wash on every card turns the grid
-   into a sweetbox, and the money figures lose their contrast: the
-   rose, sky and violet tones all measured 4.1:1 on the washed
-   paper, under the 4.5:1 the figures need. A stamp puts the colour
-   in one small mark where it cannot touch the numbers at all, and
-   it says WHAT the event is, not merely that it is colourful.
+   Everything below is BORROWED. .event-ticket, .event-ticket__body,
+   .event-ticket__stub, .event-punch and .event-stubrow are the
+   detail screen's own rules, unchanged. Only four things are new:
 
-   The tone still carries the accent figures — the countdown and the
-   fare — so the event's identity reaches the eye twice: once as a
-   word on the stamp, once as the colour of its own money.
+     1. the card variant of the grid (one column, not two),
+     2. the corner that stacks the delete cross over the stamp,
+     3. the link that covers the ticket,
+     4. the short list of costs in the body.
 
-   The card's STRUCTURE is untouched: same markup, same perforation,
-   same typography, same layout, same white top-gradient, and the
-   same neutral paper it has always had.
+   WHY ONE COLUMN. A ticket is a WIDE document. Two of them side by
+   side would give the body about 150px for the name and the date
+   and the stub about 150px for a crore-plus figure, and both would
+   break. The list is a column of tickets, one under the other.
 
    `--tone` is injected inline per card (see `eventToneStyle` in
    src/lib/eventTone.ts).
    ============================================================ */
 
-.event-card {
-  position: relative;
+/* ---- The list of tickets ----
+   A SHEET of tickets, two to a row.
+
+   The card is narrow enough that one to a row left a great deal of
+   paper between them; two to a row makes the list read the way a
+   page of tickets does. The grid is `auto-fill`, so on a wide screen
+   a third card wraps under the first two rather than stretching
+   them. */
+.event-ticket-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 700px) {
+  .event-ticket-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---- The card variant of the ticket ----
+   NARROW, so two of them sit on a row.
+
+   The card used to span the whole page, one to a row: a wide sheet
+   with a stub at one end and a great deal of paper in between. It
+   is now the width of a half-row, so the list reads as a SHEET of
+   tickets rather than a column of them — the same move the Goals
+   list makes with its `.goal-grid`.
+
+   The stub is NARROWER than the detail ticket's (268px) because the
+   card is: a third of it, which leaves the body enough room for its
+   title, its date and a handful of one-line cost rows.
+
+   But it is not TOO narrow. The fare is the number on a plan that
+   can be very large — a crore in one line — and the stub is where
+   the fare is printed. At 132px a figure like "৳ 12,45,00,000" broke
+   its line and pushed the label off the perforation. 168px holds a
+   crore-plus figure on one line with the same air on both sides.
+
+   Side by side is also what makes the card a TICKET. The tear and
+   the perforation run down the card's own right-hand seam, where
+   the stub is torn off the body — exactly as on the detail sheet. */
+.event-ticket--card {
+  grid-template-columns: minmax(0, 1fr) 168px;
+}
+@media (max-width: 560px) {
+  /* One ticket to a row once there is no room for two. */
+  .event-ticket--card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The body is a little tighter than the detail ticket's, so a list
+   of them does not run long. */
+.event-ticket--card .event-ticket__body {
+  padding: 13px 14px 14px;
   display: flex;
   flex-direction: column;
+}
+.event-ticket--card .event-ticket__stub {
+  padding: 13px 12px 14px;
+  /* The perforation's teeth eat 10px into the stub's left edge, and
+     the stub's figures are right-aligned — so the right pad has to
+     leave room for the number itself. */
+  padding-left: 16px;
+}
+
+/* ---- The card's costs — ONE line each ----
+
+   The card is narrow — one of two on a row — so a cost row carries
+   the cost's NAME on the left and its DATE on the right, on one
+   line. The money is on the stub, beside it: the body's job is the
+   itinerary, and the stub's job is the sum.
+
+   The body's spare height is SPLIT — half above the rows and half
+   below them.
+
+   It used to open in one place, and either place was wrong. All of
+   it above the rows left a hole between the date and the first
+   line; all of it below them left the tail of the body hanging in
+   the air, so the last cost row and the fare on the other side of
+   the perforation did not line up.
+
+   Two smaller gaps read as paper. One big one reads as a mistake.
+
+   The rows carry a `margin-top` and a `margin-bottom` of `auto`,
+   and the two auto margins split the body's free height between
+   them — the same trick the stub's two rows use, and the same one
+   the sheet-lift rules use to keep a stack of rows from bunching. */
+.event-ticket--card .event-ticket__head {
+  margin-bottom: 10px;
+}
+.event-ticket--card .event-ticket__costs {
+  margin-top: auto;
+  margin-bottom: auto;
+  padding-top: 10px;
+}
+.event-ticket--card .event-ticket__cost {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border-2);
+  /* The tick box sits in its own gutter on the left, so the cost's
+     name still starts on the same vertical line as the title above
+     it — the box is furniture, not part of the name. */
+  padding-left: 18px;
+  position: relative;
+}
+.event-ticket--card .event-ticket__costn {
+  font-size: var(--r-11);
+  min-width: 0;
   overflow: hidden;
-  border-radius: 8px;
-  /* The paper stays NEUTRAL — the tone lives in the stamp and the
-     accent figures, never in the stock of paper. */
-  background: var(--surface-3);
-  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.05), transparent 46%);
-  border: 1px solid var(--border);
-  box-shadow: var(--shadow-card), var(--card-inset);
-  font-family: var(--font-receipt);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* ---- The cost's TICK BOX ------------------------------------------
+
+   A small square in the gutter, left of the name. It is the card's
+   own verb — this cost is paid — and it is a real button, so it
+   carries focus and can be reached by keyboard.
+
+   It is drawn as an OUTLINED square rather than a filled one: the
+   card is a document, and an empty box in a document's margin is
+   what a box looks like before it is ticked. The tick itself only
+   appears once the cost is paid. */
+.event-ticket__tick {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  height: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid color-mix(in srgb, var(--ink) 34%, transparent);
+  background: transparent;
+  color: transparent;
+  cursor: pointer;
+  transition: color .15s, background-color .15s, border-color .15s;
+}
+.event-ticket__tick:hover {
+  border-color: color-mix(in srgb, var(--ink) 60%, transparent);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+.event-ticket__tick:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--tone, var(--primary)) 70%, transparent);
+  outline-offset: 2px;
+}
+/* The ticked box — a filled square with the tick on it. */
+.event-ticket__tick--on {
+  color: var(--surface-1, #0b0b0d);
+  background: color-mix(in srgb, var(--tone, var(--primary)) 78%, var(--ink));
+  border-color: color-mix(in srgb, var(--tone, var(--primary)) 78%, var(--ink));
+}
+.event-ticket__tick--on:hover {
+  background: color-mix(in srgb, var(--tone, var(--primary)) 92%, var(--ink));
+}
+/* ---- An OVERDUE cost — the NAME says so, in red --------------------
+
+   A cost whose date has passed and which is still unpaid is the one
+   thing on the card that needs the user NOW.
+
+   The card prints no date — there is no room for one on half a
+   sheet, and a column of dates pushes the names out. So the NAME
+   turns red instead: one colour, one word. It is the same
+   judgement the detail sheet makes, read from the same helper
+   (`lib/eventStamp.ts`), so the two screens can never disagree
+   about which cost is late.
+
+   The name goes red, not the whole row. A red row is a shout; a red
+   name is a warning, and the rest of the line still reads. */
+.event-ticket--card .event-ticket__cost--overdue .event-ticket__costn {
+  color: var(--danger-title);
+}
+/* A settled cost's row is dimmed, so an unpaid cost stands out of a
+   list where some of the work is already done. */
+.event-ticket--card .event-ticket__cost--paid {
+  opacity: .55;
+}
+/* The STRIKE — a paid cost's name is crossed out.
+
+   This is the whole point of keeping a paid cost on the card: the
+   line is still there, so the itinerary reads as a list of things
+   that were done and things that are not, and the eye finds the
+   unfinished ones at once.
+
+   The date is NOT struck. The date is still a fact about the plan —
+   it is not money and it does not change. */
+.event-ticket--card .event-ticket__cost--paid .event-ticket__costn {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, currentColor 70%, transparent);
+  text-decoration-thickness: 1px;
+}
+.event-ticket--card .event-ticket__cost--more {
+  border-bottom: 0;
+  padding-left: 0;
+}
+.event-ticket--card .event-ticket__costn--more,
+.event-ticket--card .event-ticket__costn--none {
+  color: var(--muted);
+  font-size: var(--r-10);
+}
+
+/* ---- The card's stub is TIGHTER than the detail ticket's ----
+
+   The detail ticket is a whole screen: the fare can breathe, and the
+   tall countdown figure is the first thing you see. The list card
+   is one of TWO on a row, and its stub is a third of the width, so
+   it runs the same three facts — the days, the total, the fare — on
+   a much tighter rhythm.
+
+   The label sits ABOVE its figure, as on the detail ticket: the
+   stub is a narrow column, and there is nowhere else for the label
+   to go. The countdown is the stub's headline, so it sits at the
+   top; the money falls to the bottom, and the two halves of the
+   card share a baseline. */
+.event-ticket--card .event-punch {
+  /* The delete cross owns the card's top-right corner, and the
+     countdown's label is also top-right. So the countdown starts
+     BELOW the cross's band rather than under it. */
+  margin-top: 26px;
+}
+.event-ticket--card .event-punch__n {
+  margin-top: 3px;
+  font-size: var(--r-22);
+}
+.event-ticket--card .event-punch__d {
+  font-size: var(--r-10);
+  color: var(--muted);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  text-align: right;
+  margin-top: 1px;
+}
+.event-ticket--card .event-stubmoney {
+  padding-top: 8px;
+  margin-top: auto;
+  /* The money block FILLS the stub's spare height.
+
+     The stub is usually the taller half of the card — its countdown
+     and its two figures take more room than a handful of one-line
+     cost rows — so it has height to spare. That spare used to fall
+     between the countdown and the money, which opened a HOLE through
+     the middle of the money column.
+
+     Instead the MONEY block takes the whole height it is given and
+     its two rows share it: the total row grows, the fare row grows,
+     and the space opens INSIDE each row — between a row's label and
+     its own figure — rather than between one row and the next. A
+     label and the figure it belongs to belong together, so the air
+     between them reads as the row's own space, and the stub reads
+     as a filled column. */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.event-ticket--card .event-stubrow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 3px 0;
+}
+.event-ticket--card .event-stubrow--big {
+  padding-top: 7px;
+  margin-top: 2px;
+}
+.event-ticket--card .event-stubrow--big .event-stubrow__n {
+  font-size: var(--r-18);
+}
+
+/* ---- The card's head is TIGHTER than the detail ticket's ----
+
+   The detail ticket's head is the first thing you see on a whole
+   screen, so it is set large. On the list card it is one corner of
+   a row among many, and four of them at the detail's size ran past
+   the fold.
+
+   So the card's head keeps the two facts it always had — the name
+   and the date — but on a shorter rhythm: the name a step down, and
+   the gap between the two lines pulled in.
+
+   The serial went with it. "TICKET NO. 16399" was a printed
+   ornament on the detail ticket, where the sheet is the point; on a
+   list of cards it was a fourth number competing with the three
+   that mean something, and it took a line to say. */
+.event-ticket--card .event-ticket__name {
+  font-size: var(--r-15);
+  line-height: 1.2;
+}
+.event-ticket--card .event-ticket__when {
+  margin-top: 4px;
+  font-size: var(--r-11);
+}
+
+/* The overdue count rides with the date — it is the one fact on the
+   card that is a warning rather than a description. */
+.event-ticket__overdue {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+/* ---- The corner — the stamp ----
+
+   The stamp used to sit ABOVE the title, on its own line, where it
+   read as a button floating over the card and pushed the title
+   down. In the corner it is what a stamp on a form actually is —
+   the mark at the top edge — and it leaves the title the whole left
+   side of the card to itself.
+
+   It sits at the TOP of the corner, level with the title's first
+   line, because that is where a stamp belongs: it is the document's
+   own mark, and it reads as one only when it is level with the
+   thing it stamps. */
+.event-ticket__corner {
+  flex: none;
+  position: relative;
+  /* The corner sits ABOVE the link that covers the ticket. */
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+}
+/* The stamp clears the delete cross.
+
+   The cross lives in the card's top-right corner, and the stamp
+   lives in the body's top-right corner. The card's top-right corner
+   is the STUB's corner — the body ends at the perforation — so the
+   stamp and the cross are in different places and neither has to
+   move for the other. */
+.event-ticket--card .event-ticket__head {
+  padding-right: 4px;
+}
+
+/* ---- The delete cross — the card's TOP RIGHT ----
+
+   A CONTROL, not a mark, so it sits on the card's own edge, in the
+   top-right corner, where a control belongs and where the eye goes
+   last.
+
+   It wears a PLATE — a ring of the card's own border ink around a
+   faint cross. A bare cross on this paper was a hairline of grey on
+   a dark sheet, and it read as a smudge rather than a button: too
+   faint to see, and too small to aim at. The plate gives it an edge
+   to be seen by, and the cross inside it is drawn in the ticket's
+   own ink so it is legible the moment it appears.
+
+   It only shows itself when the card is reached for, so a list of
+   tickets is not a list of crosses. On a touch screen there is no
+   hover, so it stays.
+
+   The link covers the whole card and sits BELOW the cross, so the
+   cross is still the only thing on the card you can act on. It is a
+   SIBLING of the link, not a child: a button inside an anchor is
+   invalid HTML. */
+.event-ticket__del {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  /* The plate. A 1px ring of the card's own border ink, on a wash
+     of it — enough to draw an edge without stamping a hole in the
+     corner of the sheet. */
+  border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  background: color-mix(in srgb, var(--ink) 6%, transparent);
+  color: color-mix(in srgb, var(--ink) 62%, transparent);
+  opacity: 0;
+  transition: color 0.15s, background-color 0.15s, border-color 0.15s, opacity 0.15s;
+  cursor: pointer;
+}
+/* On a touch screen there is no hover to reveal it, so it stays. */
+@media (hover: none) {
+  .event-ticket__del { opacity: 1; }
+}
+.event-ticket--card:hover .event-ticket__del,
+.event-ticket__del:focus-visible {
+  opacity: 1;
+}
+.event-ticket__del:hover {
+  color: var(--danger-title);
+  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+.event-ticket__del:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--danger) 40%, transparent);
+}
+
+/* ---- The ticket comes off the desk ----
+
+   The event list is a sheet of tickets, and hovering one should
+   pick it up: it rises a few pixels, its shadow deepens and
+   spreads, and its edge takes the occasion's own tone. The STAMP
+   presses down as the ticket comes up — a rubber stamp sits on the
+   paper, and when the paper moves under it the stamp leans harder
+   into the sheet and tilts a fraction further.
+
+   That is the same motion the goal sheet and the plan paper make,
+   and the same shape as the plan paper's: the link is a CHILD of
+   the sheet, so the sheet is hovered THROUGH the link with
+   `:has()`.
+
+   Hover-only, for the same reason as the ledger rows: a stuck
+   pseudo-hover on a touch screen leaves a ticket floating in
+   mid-air. */
+.event-ticket--card {
   transition:
     transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1),
     box-shadow 240ms ease,
     border-color 240ms ease;
 }
-
-/* ---- THE TONE EDGE ----
-
-   The card is two halves of one ticket, and they are coloured
-   differently on purpose:
-
-   the TOP half — the event itself: the name, the date, the
-   countdown — stays on the app's COMMON paper, the same charcoal
-   every card in the app is printed on. That half is the same for
-   every occasion, so colouring it would say something the card has
-   not said.
-
-   the BOTTOM half — the fare — is filled with the OCCASION'S OWN
-   TONE. The money belongs to THIS event, and the colour is what
-   tells you so before you read a single figure.
-
-   The fill is a FLAT wash of the tone, knocked down with black so
-   the hue stays readable as the event's colour while the paper only
-   ever gets DEEPER. A plain tint at full strength replaced the
-   paper's colour instead of deepening it, and the card came out a
-   muddy version of the accent.
-
-   It is a flat band, not a gradient: a gradient let the colour fade
-   out halfway up the fare, so the two money rows sat on different
-   amounts of tone and the block read as unfinished. The band's top
-   edge is the tear, and the tear is a HARD edge — that is what makes
-   the card a ticket torn in two. */
 @media (hover: hover) {
-  .event-card:has(.event-card__link:hover),
-  .event-card:has(.event-card__link:focus-visible) {
+  .event-ticket--card:has(.event-ticket__link:hover),
+  .event-ticket--card:has(.event-ticket__link:focus-visible) {
     transform: translateY(-3px);
-    border-color: color-mix(in srgb, var(--tone, var(--accent)) 40%, var(--border));
+    border-color: color-mix(in srgb, var(--tone, var(--primary)) 38%, var(--border));
     box-shadow:
       0 10px 26px -10px rgba(0, 0, 0, 0.6),
-      0 0 0 1px color-mix(in srgb, var(--tone, var(--accent)) 26%, transparent);
+      0 0 0 1px color-mix(in srgb, var(--tone, var(--primary)) 26%, transparent);
+  }
+  /* The stamp presses down and tilts a little further into the
+     sheet. Its COLOUR never changes — the stamp says what it is,
+     and only the rule says which document it belongs to. The
+     resting tilt (-4deg) is restated before the scale is added,
+     or the stamp would snap upright, which reads as a jump rather
+     than a press. */
+  .event-ticket--card:has(.event-ticket__link:hover) .event-ticket__stamp,
+  .event-ticket--card:has(.event-ticket__link:focus-visible) .event-ticket__stamp {
+    transform: rotate(-5deg) scale(1.06);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  }
+  /* The figures warm up — the ticket's numbers come alive under the
+     pointer. */
+  .event-ticket--card:has(.event-ticket__link:hover) .event-stubrow__n,
+  .event-ticket--card:has(.event-ticket__link:focus-visible) .event-stubrow__n,
+  .event-ticket--card:has(.event-ticket__link:hover) .event-punch__v,
+  .event-ticket--card:has(.event-ticket__link:focus-visible) .event-punch__v {
+    filter: brightness(1.18);
+  }
+}
+/* The figures carry the transition, so the warmth eases in rather
+   than snapping. */
+.event-ticket--card .event-stubrow__n,
+.event-ticket--card .event-punch__v {
+  transition: filter 240ms ease;
+}
+/* The stamp carries the transition, so the press eases in. */
+.event-ticket--card .event-ticket__stamp {
+  transition: transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1),
+              box-shadow 240ms ease;
+}
+/* The lift is the whole point of the hover, so a reduced-motion user
+   still gets the state change — just without the travel. */
+@media (prefers-reduced-motion: reduce) {
+  .event-ticket--card:has(.event-ticket__link:hover),
+  .event-ticket--card:has(.event-ticket__link:focus-visible) {
+    transform: translateY(-1px);
+  }
+  .event-ticket--card:has(.event-ticket__link:hover) .event-ticket__stamp,
+  .event-ticket--card:has(.event-ticket__link:focus-visible) .event-ticket__stamp {
+    transform: rotate(-4deg);
   }
 }
 
-.event-card__link {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  padding: 0;
-}
-.event-card__link:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tone, var(--accent)) 52%, transparent);
-}
+/* ---- The link that covers the ticket ----
 
-/* ---- THE TWO SECTIONS ----
-
-   The card is a ticket torn in two: the event itself on top, the
-   fare below. A dashed rule runs between them — the perforation —
-   and the fare block is washed a shade darker, so the two halves
-   read as two parts rather than as one long list.
-
-   It used to be one undivided block: the name, the date, the
-   countdown, then the money, all strung together with a single
-   hairline in the middle. The eye had no idea where the event
-   stopped and the money began. */
-.event-card__head {
-  padding: 14px 18px 11px;
-}
-
-/* The fare block — the second section.
-
-   It is COMPACT: the two figures sit close, the section's own
-   padding is thin, and the gap between the two figures is small.
-   The card is a ticket stub in a list — it has to be scannable at
-   a glance, and every extra pixel of air is a pixel the user
-   scrolls past. */
-.event-card__figures {
-  margin-top: 0;
-  padding: 11px 18px 13px;
-  /* The perforation between the event and the fare — the tear that
-     makes the card a ticket torn in two. */
-  border-top: 1px dashed color-mix(in srgb, var(--ink) 20%, transparent);
-  /* ---- THE FARE BLOCK ----
-
-     The card is a ticket torn in two: the event on top, the fare
-     below, with a dashed rule between them. The fare block is ONE
-     STEP DEEPER than the head — the same paper, pressed down.
-
-     It used to be filled with the OCCASION'S OWN TONE, so a violet
-     band sat under a wedding and an amber one under a puja. But a
-     card whose bottom half is a different colour reads as two
-     documents laid together, not as one sheet torn in two — and the
-     app's rule is that a document's PAPER stays neutral and the
-     tone is carried by ink: the stamp, the accent figures, the
-     hover edge. The stamp already says what kind of occasion this
-     is, and it says it in words.
-
-     So the fare is common paper, one step down. */
-  background-color: color-mix(in srgb, var(--bg) 34%, transparent);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-/* ---- THE CORNER ------------------------------------------------
-
-   The card's top-right corner holds two things and nothing else: the
-   STAMP, which says what KIND of occasion this is, and the DELETE
-   cross beside it.
-
-   The stamp used to sit on its own line ABOVE the title. That was
-   the worst of both worlds — a tilted box floating over the card
-   read as a button, and it pushed the title down into a card that
-   already carries a date and a countdown below it. In the corner it
-   is what a stamp on a form is: the mark in the top-right, opposite
-   the title, with the whole left side of the head left to the
-   title and the date.
-
-   It is deliberately the app's existing stamp language — the tone's
-   own colour, a thin rule, a small radius and a slight tilt — the
-   same shape as the goal sheet's stamp and the debt certificate's
-   polarity stamp, so the planner's cards join a family of documents
-   instead of inventing a new one. */
-.event-card__corner {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-  flex-shrink: 0;
-  /* The stamp hangs a little below the delete cross rather than
-     crowding it — two marks, not one stack of buttons. */
-  padding-top: 2px;
-}
-
-.event-card__stamp {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  align-self: flex-start;
-  font-size: var(--r-11);
-  font-weight: 700;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  /* The stamp's ink is the occasion's tone — the BRIGHT end of it,
-     the same end the detail ticket's stamp takes. At the pure tone
-     the lightest of them (rose) sat at 4.37:1 on the charcoal card
-     — just under the 4.5:1 the rest of the app holds — so the ink
-     is mixed a little toward the sheet's own white, which keeps the
-     colour reading as that tone and lifts it over the line. */
-  color: color-mix(in srgb, var(--tone, var(--muted)) 88%, var(--ink));
-  /* A rubber mark, not a plate. A solid 2px box with a fill behind
-     it read as a BUTTON and a screen of them read as a screen of
-     controls; ink on paper is soft, thin and shows the paper
-     through it. */
-  border: 1.5px solid color-mix(in srgb, var(--tone, var(--muted)) 82%, transparent);
-  border-radius: 3px;
-  padding: 3px 8px;
-  /* A hand-pressed stamp never lands square. */
-  transform: rotate(-5deg);
-  background: transparent;
-  white-space: nowrap;
-  /* The tilt swings the box's corners out, so it is pulled in a
-     little to keep the mark clear of the card's edge. */
-  margin-right: 2px;
-}
-
-/* The DELETE cross.
-
-   It used to be the word "Delete" in muted grey — a piece of text
-   sitting in the corner where a reader's eye goes to look for the
-   card's status. The word was too long for the space it was given
-   and it read as a label rather than an action.
-
-   A cross is the universal mark for "remove this", it takes almost no
-   room, and it lets the STAMP own the corner. It stays QUIET until
-   the pointer is on it — muted grey at rest, the danger red on
-   hover and on focus — so a row of cards is not a row of red
-   alarms. */
-.event-card__del {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex-shrink: 0;
-  border-radius: var(--radius-btn);
-  color: var(--muted-2);
-  transition: color 140ms ease, background-color 140ms ease;
-}
-.event-card__del:hover {
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 12%, transparent);
-}
-.event-card__del:focus-visible {
-  outline: none;
-  color: var(--danger);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--danger) 45%, transparent);
-}
-
-.event-card__top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-.event-card__name {
-  font-size: var(--r-15);
-  font-weight: 700;
-  color: var(--ink);
-  letter-spacing: 0.01em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
-}
-.event-card__when {
-  margin-top: 6px;
-  font-size: var(--r-11);
-  color: var(--muted);
-  letter-spacing: 0.03em;
-}
-.event-card__when b { color: var(--ink); font-weight: 700; }
-/* The year is a quieter part of the date — but it was set in the
-   plain muted colour at the same weight as the year before, which
-   made "Jan 21 2027" read as two things: a bold date and a stray
-   number. It is now a size down, so the day and month lead and the
-   year follows.
-
-   Quieting the year is done with the SIZE, not by taking the
-   contrast away: `--muted` measured 3.65:1 against this card's own
-   paper, and `--muted-2` came out at 1.87:1 — both short of the
-   4.5:1 the app holds everywhere else. So the year is a lighter
-   grey than `--muted` but still carries the contrast it needs. */
-.event-card__when span {
-  font-size: var(--r-10);
-  color: color-mix(in srgb, var(--ink) 68%, transparent);
-}
-
-/* The perforated edge down the card's left — the ticket's stub
-   seam, so a card reads as a torn stub rather than a plain box. */
-.event-card__perf {
+   The whole card is one big target, and the link sits UNDER the
+   delete cross — so the cross is still the only thing on the card
+   you can act on. It is a sibling of the delete cross, not a
+   child: a button inside an anchor is invalid HTML. */
+.event-ticket__link {
   position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 8px;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle at 4px 6px, var(--bg) 3.2px, transparent 3.4px),
-    radial-gradient(circle at 4px 6px, transparent 2.4px, rgba(0, 0, 0, 0.5) 3.2px, transparent 4px);
-  background-size: 8px 13px, 8px 13px;
+  inset: 0;
+  z-index: 1;
+  border-radius: 8px;
+}
+.event-ticket__link:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--tone, var(--primary)) 52%, transparent);
 }
 
-/* The money — the fare, as two LEDGER ROWS.
+/* The "+N more" line — a footnote, not a cost.
 
-   The rows used to stack the label above the number, both pulled to
-   the right. On the stub that was right — the stub is one narrow
-   column. On a wide card it was not: "TOTAL" sat hard left while
-   its amount sat hard right, with a gulf between them, and the two
-   labels had nothing to line up against each other.
-
-   Now each row is a ledger row: the label on the left, the figure
-   on the right, both on one baseline. The two labels line up with
-   each other, the two figures line up with each other, and every
-   figure lands on the card's ONE right edge — the same edge the
-   countdown above uses. */
-.event-card__fig {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-  min-width: 0;
-}
-.event-card__figk {
-  flex: none;
-  font-size: var(--r-10);
-  font-weight: 700;
-  /* The fare label is MONOCHROME — the same grey on every card. It
-     used to be mixed towards the occasion's tone, so a violet band
-     wore a lavender label and an amber one a cream label; but the
-     fare block is common paper now, and a label that changes colour
-     with the occasion adds a signal the paper is no longer giving. */
+   It is a row with no tick box and no name in the usual sense, so
+   it starts at the card's own left edge rather than in the gutter
+   the tick boxes live in. */
+.event-ticket__costn--more {
   color: var(--muted);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.event-card__fign {
-  flex: none;
-  font-size: var(--r-18);
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--tracking-tight);
-  white-space: nowrap;
-  text-align: right;
-}
-/* The accent figure — the "still to pay" number. It carries the
-   occasion's tone, so the money belongs to the event it is for.
-
-   NO LONGER. The tone now lives in the fare BAND under the figures
-   and in the stamp at the top of the card, so a coloured number was
-   the same fact said a third time — and it made the figure's
-   contrast swing with the occasion (7.76:1 on a violet band, 6.20:1
-   on a rose one). The figure is common ink now; the band under it
-   says what kind of occasion this is. */
-.event-card__fign--accent {
-  color: var(--ink);
-}
-
-/* The countdown — the third line of the head.
-
-   The head reads as a stack on the left: the NAME, the DATE under
-   it, and the DAYS TO GO under that. Three lines descending from
-   the title, which is how a person reads a name, a date and a
-   countdown — and it leaves the card's right edge free for the
-   figures, which is the only thing that is supposed to sit there.
-
-   The countdown was once a row of punched holes along the card's
-   foot with the figure shoved into the far corner. Forty little
-   rings made a long thin smear across the bottom of the card, the
-   figure had nothing beside it, and the status floated on its own
-   further up. */
-.event-card__count {
-  margin-top: 5px;
-  display: flex;
-  align-items: baseline;
-  gap: 7px;
-  line-height: 1;
-}
-.event-card__countn {
-  /* The number is the loudest thing in the head — bigger and
-     heavier than the date above it, so a glance at the card reads
-     the countdown first.
-
-     It is common ink, not the occasion's tone: the tone now lives
-     in the fare band and the stamp, and colouring the countdown as
-     well said the same thing three times over. The --soon / --past
-     variants below still override it, because a countdown that is
-     running out or has run out is a WARNING, not an occasion. */
-  font-size: var(--r-22);
-  font-weight: 700;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: var(--tracking-tight);
-}
-.event-card__countn--soon { color: var(--warn); }
-.event-card__countn--past { color: var(--danger); }
-.event-card__countk {
   font-size: var(--r-11);
-  font-weight: 700;
-  color: var(--muted);
-  letter-spacing: 0.03em;
-}
-
-/* The status — overdue / due soon / how many costs.
-
-   It rides beside the countdown rather than sitting on a line of
-   its own, so a red "2 overdue" is next to the figure it explains
-   instead of stranded between two blocks. */
-/* The STATUS — how the card's money stands.
-
-   It used to be a 9px lozenge with a soft fill behind it, which was
-   a whisper on a card whose whole point is the money. But it carries
-   the most important word on the card — three costs are already
-   late — and a whisper is the wrong volume for that.
-
-   So it is a PLATE: the app's own button shape (a thin outline, the
-   8px radius, the ink in the status colour), one size up from the
-   label it used to be. It sits beside the countdown and is read in
-   the same glance.
-
-   The quiet default is a plain grey plate; the alarming states are
-   the same plate in danger or warn ink. Nothing about the SHAPE
-   changes between them — only the colour — so the card does not
-   learn a second vocabulary. */
-.event-card__status {
-  margin-left: 4px;
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 10px;
-  border: 1px solid color-mix(in srgb, var(--muted) 42%, transparent);
-  border-radius: var(--radius-btn);
-  background: transparent;
-  font-size: var(--r-10);
-  font-weight: 700;
-  letter-spacing: var(--tracking-wide);
-  text-transform: uppercase;
-  color: var(--muted);
-  white-space: nowrap;
-}
-.event-card__status--overdue {
-  color: var(--danger);
-  border-color: color-mix(in srgb, var(--danger) 55%, transparent);
-  background: color-mix(in srgb, var(--danger) 10%, transparent);
-}
-.event-card__status--soon {
-  color: var(--warn);
-  border-color: color-mix(in srgb, var(--warn) 55%, transparent);
-  background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
 
 /* ============================================================
@@ -8298,7 +8403,6 @@ main > * {
   /* The sub-item's verb stays inside the strip — the amount box
      already reserves it, so it never pushes the number. */
   .event-item__verb { right: 16px; }
-  .event-card__link { padding: 14px 16px 16px 20px; }
 }
 
 

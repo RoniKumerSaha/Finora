@@ -243,6 +243,12 @@
   --r-15: 15px;
   --r-18: 17px;
   --r-22: 20px;
+  /* The step between --r-22 and --r-30 — the ticket's FARE, the one
+     figure on a document family big enough to be the reason you look
+     at the sheet at all. It was read by the event stub but never
+     declared here, so the fare fell back to the inherited 14px and
+     printed at two thirds the size it was meant to be. */
+  --r-26: 23px;
   --r-30: 27px;
 
   /* ---- Tracking scale -------------------------------------------

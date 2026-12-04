@@ -40,6 +40,7 @@ import { useStore } from '../domain/store';
 import * as plans from '../domain/plans';
 import { fmtBDT, fmtDate, fmtDateShort, clampNonNegative } from '../lib/format';
 import { eventToneStyle, eventKindLabel, eventTone } from '../lib/eventTone';
+import { eventStampParts, type EventStampParts } from '../lib/eventStamp';
 import { Button } from '../components/Button';
 import { Field, Input, DateInput } from '../components/Field';
 import { EventTypePicker } from '../components/EventTypePicker';
@@ -158,49 +159,17 @@ function eventSerial(eventDate: string): string {
  *
  * The urgency phrase lives under the row's name, not in the stamp —
  * the stamp is a date; the phrase is a judgement.
+ *
+ * The stamp's PARTS now live in `lib/eventStamp.ts`, because the
+ * list card prints the same stamp and the two must never disagree
+ * about whether a cost is overdue.
  */
-interface StampParts {
-  day: string;
-  month: string;
-  urgency: string;
-  tone: 'none' | 'plain' | 'soon' | 'past' | 'done' | 'aside';
-}
+type StampParts = EventStampParts;
 
-function stampParts(row: plans.EventLedgerRow): StampParts {
-  const iso = row.cat.dueDate;
-  if (!iso) {
-    /* The stamp is 58px wide — "No date" does not fit inside it and
-       used to run over the box's edge. The urgency line under the
-       name already says "No due date", so the stamp shows a single
-       dash and nothing is lost. */
-    return { day: '—', month: '', urgency: 'No due date', tone: 'none' };
-  }
-  const d = new Date(iso + 'T00:00:00Z');
-  const day = String(d.getUTCDate()).padStart(2, '0');
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const month = months[d.getUTCMonth()];
-
-  if (row.aside) return { day, month, urgency: 'Set aside', tone: 'aside' };
-  if (row.settled) return { day, month, urgency: 'Paid in full', tone: 'done' };
-  if (row.dueIn === null) return { day, month, urgency: 'No due date', tone: 'none' };
-  if (row.dueIn < 0) {
-    const n = Math.abs(row.dueIn);
-    return { day, month, urgency: `${n} day${n === 1 ? '' : 's'} overdue`, tone: 'past' };
-  }
-  if (row.dueIn === 0) return { day, month, urgency: 'Due today', tone: 'soon' };
-  if (row.dueIn <= 7) {
-    return { day, month, urgency: `In ${row.dueIn} day${row.dueIn === 1 ? '' : 's'}`, tone: 'soon' };
-  }
-  /* A dated cost that is simply not near is PLAIN — a normal stamp
-     with a solid border.
-
-     It used to return the same tone as an undated cost, which wore
-     the dashed "no date" box. So a wedding due next year looked
-     exactly like a cost the user had never dated, and the two could
-     only be told apart by reading the stamp itself. The dash now
-     means what it says: no date. */
-  return { day, month, urgency: `In ${row.dueIn} days`, tone: 'plain' };
-}
+/* The stamp's parts come from the shared helper — the list card prints
+   the same stamp, and the two must never disagree about whether a cost
+   is overdue. */
+const stampParts = eventStampParts;
 
 /* ── The date stamp, editable ─────────────────────────────────────── */
 

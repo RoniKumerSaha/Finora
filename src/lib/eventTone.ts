@@ -283,8 +283,9 @@ export function eventKindLabel(
 
 /**
  * The inline style for a surface that carries the tone. Applied to
- * the `.event-card` / `.event-ticket` element; the CSS then mixes it
- * into the accent figures, the rules and the stamp.
+ * the `.event-ticket` element — the list card and the detail
+ * ticket alike; the CSS then mixes it into the accent figures, the
+ * rules and the stamp.
  */
 export function eventToneStyle(
   type: EventTone | undefined,

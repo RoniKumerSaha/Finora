@@ -809,13 +809,31 @@ export function summariseEventLedger(
       if (it.done) paid += Number(it.amount) || 0;
     }
     const items = cat.items.length;
-    const settled = items > 0 && cat.items.every(i => i.done);
-    const dueIn = cat.dueDate ? daysBetween(todayISO, cat.dueDate) : null;
+    /* A cost is SETTLED when it is paid off, by either route:
+
+         · every one of its line items is ticked (the granular
+           answer — the user checked each payment), or
+         · the cost carries the coarse `paid` flag (the one-box
+           answer — used for a cost with no line items to tick).
+
+       Either way the cost stops being asked about: it leaves the
+       "next due", it stops being counted as overdue, and it reads
+       as paid. */
+    const settled = cat.paid === true || (items > 0 && cat.items.every(i => i.done));
     /* What this cost is ANCHORED at: its budget when the user set
        one, otherwise the line items — a cost with no budget is
        still a cost, and the only number for it is what the user
        has typed into its lines. */
     const anchor = budget > 0 ? budget : spent;
+    /* How much of it has been PAID.
+
+       A cost settled by the coarse flag is paid in FULL — there is
+       no partial credit for "I ticked the box". Without this, a
+       cost the user marked paid from the card would still be
+       counted as owing money on the stub, and the ticket's three
+       figures would stop adding up. */
+    if (cat.paid === true) paid = anchor;
+    const dueIn = cat.dueDate ? daysBetween(todayISO, cat.dueDate) : null;
     return {
       cat,
       spent,
