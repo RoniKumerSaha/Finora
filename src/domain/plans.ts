@@ -895,3 +895,28 @@ export function summariseEventLedger(
   };
 }
 
+/**
+ * The rows in DATE ORDER — dated rows first (soonest first),
+ * undated last.
+ *
+ * The itinerary reads FORWARD IN TIME: the thing that needs doing
+ * first comes first, and a row with no date has nowhere to sit in
+ * the sequence, so it goes to the end.
+ *
+ * This lives here, in the domain layer, because TWO screens print the
+ * itinerary and they used to disagree about its order: the detail
+ * sheet sorted by date, while the list card kept the plan's own
+ * category order — the order the costs were CREATED in. So a card
+ * opened on an event whose first cost was a Transport showed
+ * Transport, and the sheet it opened showed the overdue Visa first.
+ *
+ * One helper, one order: the card and the sheet now print the same
+ * itinerary in the same sequence.
+ */
+export function eventRowsInDateOrder(rows: EventLedgerRow[]): EventLedgerRow[] {
+  const dated = rows.filter(r => r.dueIn !== null);
+  const undated = rows.filter(r => r.dueIn === null);
+  dated.sort((a, b) => (a.cat.dueDate ?? '').localeCompare(b.cat.dueDate ?? ''));
+  return [...dated, ...undated];
+}
+

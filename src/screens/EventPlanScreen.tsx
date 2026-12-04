@@ -354,8 +354,26 @@ function EventPlanCard({
 
      The stub still carries a paid cost's money in the Total — the
      ticket does not forget it — but it is no longer owed, so it
-     drops out of "Still to pay". */
-  const visibleRows = ledger.rows;
+     drops out of "Still to pay".
+
+     The rows are in DATE ORDER — the same order the detail sheet
+     prints them in, from the same helper. The card used to keep the
+     plan's own category order (the order the costs were CREATED in),
+     so a card opened on an event whose first cost was a Transport
+     showed Transport first, while the sheet it opened showed the
+     overdue Visa first. One order, one place — the card and the
+     sheet now print the same itinerary in the same sequence.
+
+     An ASIDE cost is not on the card. "Set aside" means the user
+     kept it but stopped counting it — it is not part of the event's
+     arithmetic, and the stub's Total and Still-to-pay already leave
+     it out. Printing it on the card put a cost the ticket does not
+     count into the ticket's itinerary, and it took up one of the
+     five rows that the counted costs were competing for. The sheet
+     still shows it, struck through, because the sheet is where the
+     user goes to UNSET it. The card is a summary of what the ticket
+     counts. */
+  const visibleRows = plans.eventRowsInDateOrder(ledger.rows.filter(r => !r.aside));
   /* The "+N more" line counts only the costs pushed past the cap by
      the five-row limit. */
   const hiddenCount = Math.max(0, visibleRows.length - MAX_CARD_COSTS);

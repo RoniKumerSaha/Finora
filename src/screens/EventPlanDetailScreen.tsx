@@ -292,15 +292,14 @@ export function EventPlanDetailScreen() {
   const ledger = useMemo(() => plans.summariseEventLedger(ev), [ev]);
   const daysToGo = ledger.daysToEvent;
 
-  /* The rows, in DATE ORDER. Dated rows first (soonest first),
-     undated last — the itinerary reads forward in time, and a row
-     with no date has nowhere to sit in the sequence. */
-  const rows = useMemo(() => {
-    const dated = ledger.rows.filter(r => r.dueIn !== null);
-    const undated = ledger.rows.filter(r => r.dueIn === null);
-    dated.sort((a, b) => (a.cat.dueDate ?? '').localeCompare(b.cat.dueDate ?? ''));
-    return [...dated, ...undated];
-  }, [ledger.rows]);
+  /* The rows, in DATE ORDER — dated rows first (soonest first),
+     undated last. The itinerary reads forward in time, and a row
+     with no date has nowhere to sit in the sequence.
+
+     The order comes from ONE place (`plans.eventRowsInDateOrder`),
+     the same helper the list card uses, so the card and the sheet
+     can never print the itinerary in different sequences. */
+  const rows = useMemo(() => plans.eventRowsInDateOrder(ledger.rows), [ledger.rows]);
 
   /* Which costs are open.
 
