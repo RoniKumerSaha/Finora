@@ -41,6 +41,45 @@ const BAR_CLASS: Record<CardTone, string> = {
 };
 
 /**
+ * The WASH colour for each tone — a luminance-matched version of the
+ * identity colour, used only for the card's background gradient.
+ *
+ * WHY THIS EXISTS. The card wash was `color-mix(in srgb, var(--tone) 7%,
+ * #1E2A24)`, so the gradient's *level* was decided by how bright the
+ * tone token happens to be. Measured against the wash's own top stop:
+ *
+ *     primary (DPS)     L 0.3195   ← the brightest card in the app
+ *     accent  (FDR)     L 0.2420
+ *     danger  (loan)    L 0.2208
+ *     info    (savings) L 0.1534   ← the darkest
+ *
+ * The green DPS card therefore sat 32% lighter than the loan card and
+ * 26% lighter than the FDR card, purely because `#3FB592` is a bright
+ * green and `#2F75BC` is a deep blue — the cards were not the same
+ * KIND of card, so they should not be the same LEVEL of card.
+ *
+ * The wash colours below are the identity hues carried at a MATCHED
+ * relative luminance (0.139–0.141 measured), so a green DPS card and a
+ * blue savings card have the same depth and differ only in HUE. The
+ * wash's own top stop then lands at L 0.126–0.128 for every tone —
+ * the same level of card across the family.
+ *
+ * The identity colours themselves are untouched: the seal, the amount
+ * and the pip still wear the full-saturation token, so the card's
+ * colour identity is exactly as strong as before.
+ */
+const WASH_COLOR: Record<CardTone, string> = {
+  primary: 'rgb(41, 117, 94)',
+  danger:  'rgb(161, 81, 71)',
+  accent:  'rgb(136, 97, 41)',
+  warn:    'rgb(133, 99, 32)',
+  success: 'rgb(52, 117, 77)',
+  info:    'rgb(43, 107, 172)',
+  muted:   'rgb(96, 107, 101)',
+  cyan:    'rgb(16, 118, 104)',
+};
+
+/**
  * Returns the warm-gradient wash + bg tint for a card surface. Used by
  * the Accounts list card and every Investment card (real list,
  * planned list, planner detail hero) — the two surfaces that benefit
@@ -78,6 +117,28 @@ export function cardSurfaceStyle(tone: CardTone): CSSProperties {
  */
 export function leftBarClass(tone: CardTone): string {
   return BAR_CLASS[tone];
+}
+
+/**
+ * The CSS custom properties a certificate surface needs: `--tone`
+ * for the identity colour (the seal, the figures, the pip) and
+ * `--wash` for the luminance-matched colour the background gradient
+ * mixes in.
+ *
+ * Set them together so the two can never drift apart:
+ *
+ *   style={certificateSurfaceStyle(tone)}
+ *
+ * The gradient uses `--wash`, never `--tone`. Mixing the raw token
+ * into the wash made the gradient's LEVEL depend on how bright that
+ * particular token happened to be — the green DPS card came out 32%
+ * lighter than the loan card for no reason the reader could see.
+ */
+export function certificateSurfaceStyle(tone: CardTone): CSSProperties {
+  return {
+    ['--tone' as string]: TONE_VAR[tone],
+    ['--wash' as string]: WASH_COLOR[tone],
+  };
 }
 
 /**

@@ -50,7 +50,7 @@ import {
   investmentMaturityDate,
 } from '../domain/math';
 import { fmtBDT, fmtDate } from '../lib/format';
-import { investmentTone } from '../lib/cardSurface';
+import { investmentTone, certificateSurfaceStyle } from '../lib/cardSurface';
 import type { Investment, Transaction } from '../domain/types';
 
 const MIDDOT = '\u00B7';
@@ -144,7 +144,7 @@ export function InvestmentsListScreen() {
             </div>
 
             <section className="h-fit lg:sticky lg:top-4">
-              <article className="inv-cert inv-cert--summary">
+              <article className="inv-cert inv-cert--summary" style={{ ['--wash' as string]: 'rgb(96, 107, 101)' }}>
                 <div className="inv-cert__head">
                   <div className="min-w-0">
                     <div className="inv-cert__name">Summary</div>
@@ -366,7 +366,7 @@ function InvCard({
     >
       <article
         className="inv-cert"
-        style={{ ['--tone' as string]: `var(--${cardTone})` }}
+        style={certificateSurfaceStyle(cardTone)}
       >
         {/* The header — name + serial on the left, the tilted rate
             seal on the right. */}

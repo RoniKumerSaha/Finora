@@ -179,6 +179,9 @@ export function GoalDetailScreen() {
         className="goal-sheet goal-sheet--detail"
         style={{ ['--tone' as string]: tone, ['--stamp' as string]: tone }}
       >
+        {/* The clip — the sheet is a note pinned up, not a stub. */}
+        <span className="goal-sheet__clip" aria-hidden><i /></span>
+
         <div className="goal-sheet__head">
           <div style={{ minWidth: 0 }}>
             <h1 className="goal-sheet__title">{goal.name}</h1>

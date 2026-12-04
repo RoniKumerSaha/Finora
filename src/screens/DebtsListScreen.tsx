@@ -53,29 +53,10 @@ import * as debts from '../domain/debts';
 import { loanEMI, loanPaymentSplit } from '../domain/math';
 import { DebtPaymentModal } from './DebtPaymentModal';
 import { fmtBDT, fmtDate } from '../lib/format';
-import { debtTone } from '../lib/cardSurface';
+import { debtTone, certificateSurfaceStyle } from '../lib/cardSurface';
 import { ProgressRail } from '../components/planner/ProgressRail';
-import type { CardTone } from '../lib/cardSurface';
 
 const MIDDOT = '\u00B7';
-
-/* ---------------- tone helpers ---------------- */
-
-/**
- * The tone's raw colour, as a CSS value. The certificate's wash,
- * stamp and rail all read it, so one assignment colours the whole
- * document.
- */
-const TONE_VAR: Record<CardTone, string> = {
-  primary: 'var(--primary)',
-  danger:  'var(--danger)',
-  accent:  'var(--accent)',
-  warn:    'var(--warn)',
-  success: 'var(--success)',
-  info:    'var(--info)',
-  muted:   'var(--muted)',
-  cyan:    'var(--cyan)',
-};
 
 /* ---------------- serial numbers ---------------- */
 
@@ -171,7 +152,7 @@ function DebtCard({ debt: d, animDelay = 0 }: { debt: any; animDelay?: number })
   return (
     <div
       className="debt-cert card-link card-link--doc focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 relative"
-      style={{ ['--tone' as string]: TONE_VAR[cardTone] }}
+      style={certificateSurfaceStyle(cardTone)}
     >
       {/* The full-card link overlay. `z-0` puts it under the
           document's own content, and every interactive child sits
@@ -455,7 +436,7 @@ function DebtSummary({
   const activeCount = oweCount + receivableCount;
 
   return (
-    <section className="debt-cert debt-cert--statement h-fit lg:sticky lg:top-4" style={{ ['--tone' as string]: 'var(--danger)' }}>
+    <section className="debt-cert debt-cert--statement h-fit lg:sticky lg:top-4" style={{ ['--tone' as string]: 'var(--danger)', ['--wash' as string]: 'rgb(161, 81, 71)' }}>
       <div className="debt-cert__head">
         <div className="min-w-0">
           <div className="debt-cert__name" style={{ textTransform: 'uppercase' }}>Summary</div>

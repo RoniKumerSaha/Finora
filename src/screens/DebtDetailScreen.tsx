@@ -222,6 +222,10 @@ export function DebtDetailScreen() {
 
   const serial = serialFor(debt.id);
   const tone = isIOwe ? 'var(--danger)' : 'var(--primary)';
+  // The wash colour — the luminance-matched version of the identity
+  // colour, so this slip and an investment certificate sit at the
+  // same LEVEL of card.
+  const wash = isIOwe ? 'rgb(161, 81, 71)' : 'rgb(41, 117, 94)';
 
   return (
     // Page-level layout: a full-width header (back-link + title +
@@ -274,7 +278,7 @@ export function DebtDetailScreen() {
 
           <section
             className={`debt-cert ${debtIsLoan ? 'debt-cert--plain' : ''}`}
-            style={{ ['--tone' as string]: tone }}
+            style={{ ['--tone' as string]: tone, ['--wash' as string]: wash }}
           >
             <div className="debt-cert__head">
               <div className="min-w-0">

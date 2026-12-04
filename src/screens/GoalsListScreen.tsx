@@ -136,6 +136,9 @@ export function GoalsListScreen() {
                 style={{ ['--tone' as string]: tone, ['--stamp' as string]: tone }}
                 aria-label={`${g.name}. ${STATUS_STAMP[status]}. ${done} of ${total} steps closed.`}
               >
+                {/* The clip — the sheet is a note pinned up, not a stub. */}
+                <span className="goal-sheet__clip goal-card__clip" aria-hidden><i /></span>
+
                 <div className="goal-card__head">
                   <div style={{ minWidth: 0 }}>
                     <div className="goal-card__title">{g.name}</div>

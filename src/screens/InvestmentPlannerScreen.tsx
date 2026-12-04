@@ -23,7 +23,7 @@ import { Button } from '../components/Button';
 import { fmtBDT, fmtDate } from '../lib/format';
 import { daysBetween, today } from '../domain/math';
 import { formatDurationShort } from '../domain/duration';
-import { investmentTone } from '../lib/cardSurface';
+import { investmentTone, certificateSurfaceStyle } from '../lib/cardSurface';
 import { Pill } from '../components/Pill';
 import { StarterCertificate } from '../components/planner/StarterCertificate';
 
@@ -308,7 +308,7 @@ function InvestmentPlanCard({
     >
       <article
         className="inv-cert"
-        style={{ ['--tone' as string]: `var(--${cardTone})` }}
+        style={certificateSurfaceStyle(cardTone)}
       >
         {/* The header — name + serial on the left, the PLANNED stamp on
             the right, standing in for the real card's rate seal. */}

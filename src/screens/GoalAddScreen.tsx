@@ -115,6 +115,9 @@ export function GoalAddScreen() {
 
       {/* ═══ THE SHEET, WITH ITS BLANKS OPEN ═══════════════════ */}
       <article className="goal-sheet goal-sheet--detail" style={{ ['--tone' as string]: 'var(--info)' }}>
+        {/* The clip — the sheet is a note pinned up, not a stub. */}
+        <span className="goal-sheet__clip" aria-hidden><i /></span>
+
         <div className="goal-sheet__head">
           <div style={{ minWidth: 0 }}>
             <div className="goal-sheet__serial">New sheet</div>

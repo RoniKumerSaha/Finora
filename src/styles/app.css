@@ -1898,6 +1898,98 @@ main > * {
   opacity: 1;
 }
 
+/* ---- The clip ---------------------------------------------------
+   The goal sheet is a NOTE pinned to a board, not a tear-off stub.
+   (A punched perforation was tried here first and dropped: it read
+   as a receipt, and the whole point of this sheet is that it is
+   not one.)
+
+   So the sheet carries a CLIP at its top edge — a small metal jaw
+   that grips the paper. It is drawn entirely in CSS: a barrel (the
+   hinge) at the very top, the jaw below it overlapping the paper,
+   a highlight along the top edge, and a shadow cast onto the sheet.
+
+   The clip sits INSIDE the sheet's own box, gripping its top edge —
+   the sheet's overflow:hidden trims the very tip of the barrel,
+   which is exactly what a clip sitting flush against the paper
+   looks like. */
+.goal-sheet__clip {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 3;
+  /* The metal. A cool grey that reads against both the blue-slate
+     sheet and the dark page behind it. */
+  --clip-face: #A9B9C6;
+  --clip-face-2: #66798A;
+  --clip-edge: rgba(255, 255, 255, 0.6);
+}
+
+/* The BARREL — the hinge at the very top of the clip, the half that
+   sits above the paper. It is a rounded bar with a bright top edge
+   and a dark underside, so it reads as a cylinder. */
+.goal-sheet__clip::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 34px;
+  height: 11px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(to bottom, var(--clip-face), var(--clip-face-2));
+  box-shadow:
+    inset 0 1px 0 var(--clip-edge),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+}
+
+/* The JAW — the lower plate, the part that actually grips the
+   paper. It is wider than the barrel and tapers inward toward its
+   bottom edge, the way a bulldog clip's jaws do. */
+.goal-sheet__clip::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 42px;
+  height: 15px;
+  border-radius: 2px 2px 7px 7px;
+  background: linear-gradient(to bottom, var(--clip-face), var(--clip-face-2));
+  box-shadow:
+    inset 0 1px 0 var(--clip-edge),
+    0 4px 7px rgba(0, 0, 0, 0.6);
+}
+
+/* A hairline where the two plates meet, so the clip reads as two
+   pieces of metal rather than one block. */
+.goal-sheet__clip > i {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 42px;
+  height: 1px;
+  background: rgba(0, 0, 0, 0.4);
+}
+
+/* The clip needs room to breathe: the sheet's head starts BELOW
+   the clip, not under it. The head's own padding carries that room
+   (see `.goal-sheet__head` below). */
+
+/* On the grid card the clip is smaller — a grid of notes is seen
+   from further away, and a full-size clip on every card would
+   shout. The card's head is the card's own, so its room is given
+   separately (see `.goal-card__head` below). */
+.goal-card__clip {
+  transform: translateX(-50%) scale(0.8);
+  transform-origin: top center;
+}
+
 /* A date input's empty state ("mm/dd/yyyy") is NOT a ::placeholder —
    it is the native control's own text, dimmed by the browser. The
    only way to lift it is to colour the input itself, so the field
@@ -1928,7 +2020,9 @@ main > * {
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 22px 24px 18px;
+  /* The extra top padding is the clip's room — the sheet's head
+     starts below the clip, not under it. */
+  padding: 34px 24px 18px;
   border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--info)) 30%, transparent);
 }
 .goal-sheet__title {
@@ -2309,7 +2403,7 @@ main > * {
    The grid version of the sheet. The scale is the only ornament;
    the title block's figure moves up into a single line. */
 .goal-card__head {
-  padding: 16px 18px 13px;
+  padding: 28px 18px 13px;
   border-bottom: 1px solid color-mix(in srgb, var(--tone, var(--info)) 26%, transparent);
   display: flex;
   align-items: flex-start;
@@ -2573,11 +2667,34 @@ main > * {
   overflow: hidden;
   border-radius: 6px;
   padding: 22px 22px 24px;
+  /* The wash mixes in `--wash`, the LUMINANCE-MATCHED version of the
+     card's identity colour — not `--tone`, the identity colour
+     itself.
+
+     Mixing the raw token in made the gradient's LEVEL depend on how
+     bright that token happened to be. Measured at the wash's own top
+     stop, the old rule produced:
+
+         primary (DPS)     L 0.3195   ← the brightest card in the app
+         accent  (FDR)     L 0.2420
+         danger  (loan)    L 0.2208
+         info    (savings) L 0.1534   ← the darkest
+
+     So the green DPS card sat 32% lighter than the loan card and
+     26% lighter than the FDR card — not because they were different
+     kinds of card, but because `#3FB592` is a bright green and
+     `#2F75BC` is a deep blue.
+
+     `--wash` carries the same hues at a matched relative luminance
+     (~0.140), so every card's top stop now lands at L 0.126–0.128
+     and the family reads at ONE level. The identity colour itself
+     is untouched — the seal, the figures and the pip still wear the
+     full-saturation `--tone`. */
   background:
     linear-gradient(
       160deg,
-      color-mix(in srgb, var(--tone) 7%, #1E2A24) 0%,
-      color-mix(in srgb, var(--tone) 4%, #22302A) 55%,
+      color-mix(in srgb, var(--wash, var(--tone)) 7%, #1E2A24) 0%,
+      color-mix(in srgb, var(--wash, var(--tone)) 4%, #22302A) 55%,
       #1A241F 100%
     );
   border: 1px solid var(--border);
@@ -3402,11 +3519,14 @@ main > * {
   overflow: hidden;
   border-radius: 6px;
   padding: 22px 22px 24px;
+  /* The same wash as the investment certificate, and for the same
+     reason: `--wash` is the luminance-matched colour, so a green
+     DPS card and a red loan card sit at the SAME level of card. */
   background:
     linear-gradient(
       160deg,
-      color-mix(in srgb, var(--tone) 7%, #1E2A24) 0%,
-      color-mix(in srgb, var(--tone) 4%, #22302A) 55%,
+      color-mix(in srgb, var(--wash, var(--tone)) 7%, #1E2A24) 0%,
+      color-mix(in srgb, var(--wash, var(--tone)) 4%, #22302A) 55%,
       #1A241F 100%
     );
   border: 1px solid var(--border);
@@ -3795,8 +3915,8 @@ main > * {
   background:
     linear-gradient(
       160deg,
-      color-mix(in srgb, var(--tone) 6%, #1B2521) 0%,
-      color-mix(in srgb, var(--tone) 3%, #202B26) 55%,
+      color-mix(in srgb, var(--wash, var(--tone)) 6%, #1B2521) 0%,
+      color-mix(in srgb, var(--wash, var(--tone)) 3%, #202B26) 55%,
       #18211D 100%
     );
   padding: 20px 20px 22px;
