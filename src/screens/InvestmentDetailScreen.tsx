@@ -48,7 +48,6 @@ import { Button } from '../components/Button';
 import { Field, Input, DateInput } from '../components/Field';
 import { useConfirm } from '../components/ConfirmDialog';
 import { isPositiveMoney, POSITIVE_MONEY_ERROR } from '../lib/validation';
-import { Pill } from '../components/Pill';
 import { TermSpan } from '../components/TermSpan';
 import type { Account, Investment } from '../domain/types';
 
@@ -140,6 +139,21 @@ export function InvestmentDetailScreen() {
     ? (Number(inv.monthlyContribution) || 0) * (Number(inv.termMonths) || 0)
     : (Number(inv.principal) || 0);
 
+  /**
+   * Open the contribution form.
+   *
+   * The AMOUNT IS ALREADY THERE — the plan's monthly contribution.
+   * A DPS contribution is almost always the monthly installment, and
+   * making the user type the same number the certificate already
+   * prints on every row was busywork dressed up as a form. The field
+   * is still an ordinary input: a double contribution, a part payment
+   * or a catch-up are all one edit away.
+   */
+  function openContributeForm() {
+    setContribAmount(String(inv!.monthlyContribution || ''));
+    setShowContributeForm(true);
+  }
+
   // ── The ledger ─────────────────────────────────────────────────
   // The deposits schedule: how many installments are paid, when
   // the next one is due, and how much has gone in.
@@ -176,8 +190,11 @@ export function InvestmentDetailScreen() {
       return;
     }
     try {
+      // Read the amount ONCE, before the state is reset below — the
+      // banner needs the figure that was actually recorded.
+      const amount = Number(contribAmount);
       update(s => investments.addContribution(s, inv!.id, {
-        amount: Number(contribAmount),
+        amount,
         date: contribDate,
         accountId: contribAccount,
         note: contribNote.trim() || undefined,
@@ -185,10 +202,10 @@ export function InvestmentDetailScreen() {
       setContribAmount('');
       setContribNote('');
       setShowContributeForm(false);
-      const total = contributed + Number(contribAmount);
+      const total = contributed + amount;
       showBanner({
         kind: 'success',
-        what: `${fmtBDT(contribAmount)} toward ${inv!.name}`,
+        what: `${fmtBDT(amount)} toward ${inv!.name}`,
         why: 'Recorded as an expense transaction linked to this investment.',
         fix: `${fmtBDT(total)} contributed so far.`,
       });
@@ -292,13 +309,24 @@ export function InvestmentDetailScreen() {
       {/* ═══ THE HEADER ═══════════════════════════════════════ */}
       <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end gap-3">
         <div>
+          {/* The kind, and nothing else.
+
+              The monthly-contribution PILL used to sit here beside
+              "DPS" — a solid green lozenge carrying the scheme's
+              number, and the loudest thing on a page whose job is to
+              be a document. But the certificate below ALREADY prints
+              that figure, engraved, as the scheme's own term — so the
+              pill was the same number twice on one page, in two
+              registers, and the bright one won the eye away from the
+              document that states it properly.
+
+              The figure moved DOWN into the engraved field, which now
+              carries its unit ("/mo") the way the certificate
+              carries every other term. Nothing is lost, and the
+              header is left with the one thing it is for: naming
+              the kind of thing this is. */}
           <div className="t-13 text-muted flex items-center gap-2">
             <span className="uppercase tracking-wider">{inv.type}</span>
-            {isDps && inv.monthlyContribution ? (
-              <Pill tone="primary" variant="solid">
-                {fmtBDT(inv.monthlyContribution)}/mo
-              </Pill>
-            ) : null}
           </div>
           <h1 className="heading h1-screen mt-1">{inv.name}</h1>
         </div>
@@ -306,7 +334,7 @@ export function InvestmentDetailScreen() {
           {isDps && status === 'active' && accs.length > 0 && (
             <button
               type="button"
-              onClick={() => setShowContributeForm(true)}
+              onClick={openContributeForm}
               className="btn-plate btn-plate--primary"
             >
               + Add a contribution
@@ -362,7 +390,14 @@ export function InvestmentDetailScreen() {
                 <>
                   <div className="inv-cert__f">
                     <div className="k">Monthly contribution</div>
-                    <div className="v">{fmtBDT(inv.monthlyContribution || 0)}</div>
+                    {/* The unit lives with the figure. It used to live
+                        in a pill in the header, which meant the number
+                        was printed twice on one page — once here and
+                        once up there in colour — for a reader who had
+                        to work out which was the scheme's own term. */}
+                    <div className="v">
+                      {fmtBDT(inv.monthlyContribution || 0)}<span className="inv-cert__vu">/mo</span>
+                    </div>
                   </div>
                   <div className="inv-cert__f">
                     <div className="k">Term</div>
@@ -768,7 +803,7 @@ function ContributeModal({
         </p>
         <Field
           label="Amount"
-          hint={`Plan: ${fmtBDT(investment.monthlyContribution || 0)} / month`}
+          hint={`Plan: ${fmtBDT(investment.monthlyContribution || 0)} / month — change it if this installment is different`}
           error={amountInvalid ? POSITIVE_MONEY_ERROR : undefined}
         >
           <Input
@@ -776,7 +811,6 @@ function ContributeModal({
             inputMode="decimal"
             value={contribAmount}
             onChange={e => setContribAmount(e.target.value)}
-            placeholder={String(investment.monthlyContribution || 0)}
             autoFocus
             aria-invalid={amountInvalid || undefined}
             className={amountErrorClass}

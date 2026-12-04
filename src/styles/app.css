@@ -2725,6 +2725,16 @@ main > * {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The unit that belongs to an engraved figure — "/mo" on a monthly
+   contribution. It is set smaller and in the muted ink so it reads as
+   a footnote to the number rather than as a second number, which is
+   what it is: the same figure, said per month. */
+.inv-cert__vu {
+  font-size: var(--r-11);
+  font-weight: 600;
+  color: var(--muted);
+  margin-left: 2px;
+}
 
 /* ============================================================
    THE TERM SPAN (.cert-term)
