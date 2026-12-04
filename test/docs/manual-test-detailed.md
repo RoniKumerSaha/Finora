@@ -602,79 +602,89 @@ Only one chip is active at a time — the filters are mutually exclusive.
 
 ## 9. Goals
 
+> Goals prints TWO kinds of paper. A goal with a ৳ target is a **certificate** — a promise
+> with an amount and a deadline. A goal without one is a **sheet** — a note with a checklist.
+> There is no stored "kind": it is read off the target on every render, so a goal can never
+> fall out of step with its own number.
+
 ### FIN-GOA-01 — Goals list empty state
 **Precondition:** No goals.
 **Steps:** Open `#/goals`.
-**Expected:** H1 **"Goals"**, count **"0 total"**, illustration, title **"Save toward something"**, description **"Set a target amount and a date. We'll tell you how much to save each month."**, CTA **"+ New goal"**, and a **"How goals work →"** link.
+**Expected:** H1 **"Goals"**, count line **"0 sheets"**, illustration, title **"Write down what you're doing"**, description *"A goal is a note with a checklist under it, or a promise with an amount and a deadline. You pick which paper you are writing."*, CTA **"+ New goal"**, and a **"How the two kinds of goal work"** link. Clicking the link opens a modal titled **"How goals work"** that explains the sheet and the certificate, and that a goal never moves account balances.
 
-### FIN-GOA-02 — Create a goal
-**Steps:** **"+ New goal"**. Name `Emergency fund`. **Already saved** `10000`. **Target amount** `50000`. **Target date** `2027-06-30`. **"Save goal"**.
-**Expected:** The app returns to `#/goals`. The card shows **"৳ 10,000 / ৳ 50,000"**, **"by 30 Jun 2027"**, a progress bar at 20%, and the line **"Need ৳ 8,000 more"** plus **"৳ 8,000/mo"**.
+### FIN-GOA-02 — The list counts each paper
+**Steps:** Create one sheet and one certificate; open `#/goals`.
+**Expected:** The count line reads **"1 sheet · 1 certificate"**. The sheet card carries no ৳ anywhere; the certificate card states its amount and its deadline. Each card shows a stamp — **"Open"**, **"Closed"** or **"Late"**.
 
-### FIN-GOA-03 — Goal field validation
-**Steps:** On `#/goals/add`, clear **Target amount**, then `0`, then `-1`.
-**Expected:** Inline error **"Amount must be greater than zero."**; **"Save goal"** disabled. Clear **Already saved** → inline error **"Amount must be zero or greater."** (empty is invalid here — the field is effectively required).
+### FIN-GOA-03 — Create a sheet (a goal with no target)
+**Steps:** **"+ New goal"**. Pick **Sheet**. Name `Renew my passport`. Note `The old one expires next spring.` Due date `2027-06-30`. Add a step `Gather the documents`. **"Create sheet"**.
+**Expected:** The app returns to `#/goals`. The card shows the title, the due line **"by 30 Jun 2027"**, the stamp **"Open"**, and **"0 of 1 closed"**. There is **no target field anywhere on the form** — a sheet carries no money.
 
-### FIN-GOA-04 — Goal name is required
-**Steps:** Clear the Name field.
-**Expected:** **"Save goal"** is disabled. (Bypass to see the banner: **what** "Goal name is required", **why** "Goals without a name cannot be tracked.", **fix** `Enter a name (e.g. "Emergency fund").`)
+### FIN-GOA-04 — Create a certificate (a goal with a target)
+**Steps:** **"+ New goal"**. Pick **Certificate**. Name `Emergency fund`. Target `300000`. Add a milestone `Open the account` with amount `50000`. **"Create certificate"**.
+**Expected:** The app returns to `#/goals`. The card shows **৳300,000** and the deadline. The target field is present on the form (it is absent on the sheet's).
 
-### FIN-GOA-05 — Target date is required but not future-checked
-**Steps:** Clear **Target date** → **"Save goal"** disabled. Then enter a date **in the past** (e.g. `2020-01-01`) and save.
-**Expected:** The past date is **accepted** — no future-date validation exists in the screen, even though the banner copy says *"Pick a date in the future."* Log as a defect (copy/behaviour mismatch).
+### FIN-GOA-05 — The type picker chooses the paper
+**Steps:** On `#/goals/add`, switch between **Sheet** and **Certificate**.
+**Expected:** Picking **Certificate** shows the **Target** field; picking **Sheet** removes it entirely. The chosen strip takes its own tone. Switching from Certificate to Sheet **drops the milestone amounts** (a sheet carries no money) but keeps the words.
 
-### FIN-GOA-06 — "Already saved" seeds a first contribution
-**Steps:** Create a goal with **Already saved** = `10000`.
-**Expected:** The goal's contribution history contains one entry dated today with note **"Starting balance"** and amount ৳10,000.
+### FIN-GOA-06 — Title is required
+**Steps:** Clear the Title field and submit.
+**Expected:** Banner **what** "Title is required", **why** "A goal without a title cannot be found again.", **fix** `Enter a title (e.g. "Save for a laptop").` The submit button is disabled while the title is empty.
 
-### FIN-GOA-07 — Goal detail screen
-**Steps:** Click the goal card.
-**Expected:** H1 = goal name; a **"+ Add a contribution"** button and an **"Edit"** button; a progress card with **"Saved so far"** ৳10,000, **"Target"** ৳50,000, the progress bar, **"20% complete"** and **"৳ 40,000 remaining"**; and a **"By the numbers"** card with **"Required per month"**, **"Target date"**, **"Contributions"** and **"Created"**.
+### FIN-GOA-07 — The target must be greater than zero
+**Steps:** On a certificate, set the target to `0` and submit.
+**Expected:** Banner **what** "The target must be greater than zero", **why** "A certificate promises a figure, and zero is not one.", **fix** "Enter a positive number, or switch to a sheet."
 
-### FIN-GOA-08 — Contribution history section
-**Steps:** Scroll the goal detail.
-**Expected:** A **"Contribution history"** section listing contributions **newest date first**, each showing the amount then `"{date} · {note}"` (note appended only when present), with a **"Remove"** button per row. The section is hidden entirely when there are no contributions.
+### FIN-GOA-08 — Milestone amounts must be greater than zero
+**Steps:** On a certificate, set a milestone amount to `0` and submit.
+**Expected:** Banner **what** "Amounts must be greater than zero", **why** "Zero or negative amounts make no sense.", **fix** "Enter a positive number, or clear the field." An **empty** milestone amount is valid — most milestones have none.
 
-### FIN-GOA-09 — Add a contribution
-**Steps:** On the goal detail, click **"+ Add a contribution"**.
-**Expected:** A modal titled **"Add a contribution"** with sub **"Records the amount you've set aside toward this goal. Your account balance is not changed."**, fields **Amount** (placeholder `5000`), **Date** (today), **Note (optional)** (placeholder `December saving…`), and buttons **"Cancel"** / **"Add contribution"**.
+### FIN-GOA-09 — The sheet's schedule
+**Steps:** Open a sheet with steps.
+**Expected:** Each step reads **tick · statement · date**. The statement is always an editable field. The date reads **"by 30 Jun 2027"** at rest, or **"by…"** when empty — never the browser's "mm/dd/yyyy". A step carries **no ৳**: the amount column is absent.
 
-### FIN-GOA-10 — Contribution does not move account balances
-**Steps:** Record the `Cash` balance; add a ৳5,000 contribution; re-read the `Cash` balance.
-**Expected:** The balance is **unchanged**. A success banner appears: **what** "৳ 5,000 toward Emergency fund", **why** "Saved as a plan entry — your account balance is unchanged.", **fix** "Saved is now ৳ 15,000 of ৳ 50,000."
+### FIN-GOA-10 — The certificate's ledger
+**Steps:** Open a certificate with milestones.
+**Expected:** Each milestone reads **tick · statement · date · amount**, exactly like the sheet's schedule. There is **no "OPENED / BY NOV" label column**. Each amount is preceded by **৳**. A milestone with no amount reads **"—"**.
 
-### FIN-GOA-11 — Contribution validation
-**Steps:** In the contribution modal, enter `0`.
-**Expected:** Inline error **"Amount must be greater than zero."**; **"Add contribution"** disabled. (Bypass to see the banner: **what** "Amount must be greater than zero", **why** "You can't contribute nothing.", **fix** "Enter a positive amount.")
+### FIN-GOA-11 — Editing a step or milestone in place
+**Steps:** Click a statement on either paper and type.
+**Expected:** The statement stays editable, the row's verb swaps from **delete** to **save**, and the row saves on **save** (not on blur). The date and the amount are edited the same way: a figure at rest, a field while the row is being edited. Clicking the at-rest figure puts the row into edit mode.
 
-### FIN-GOA-12 — Contribution modal dismisses without recording
-**Steps:** Open the contribution modal, press Escape; repeat by clicking the backdrop.
-**Expected:** The modal closes and **no** contribution is recorded. (Both paths are wired here — contrast with the debt-payment modal, which only handles Escape.)
+### FIN-GOA-12 — Adding a step or milestone
+**Steps:** On the sheet, type in **"Add a step…"** and pick a date; on the certificate, type in **"Add a milestone…"**, pick a date and type an amount.
+**Expected:** The date column on the new row shows **"by…"** until a date is chosen. On the certificate the amount column carries a **৳**. **"Add step"** / **"Add milestone"** adds the row; **"Clear"** empties it.
 
-### FIN-GOA-13 — Remove a contribution
-**Steps:** Click **"Remove"** on a contribution row.
-**Expected:** Confirm dialog **"Remove this contribution?"** / **"The saved amount goes down by this entry. Your accounts are not affected."** / **"Remove"**. Confirm → banner **"Contribution removed"** / **"The saved amount has been adjusted."** / **"Add a new contribution if you made a mistake."** The saved total and progress bar decrease.
+### FIN-GOA-13 — Ticking a step
+**Steps:** Tick a step on the sheet.
+**Expected:** The step's row strikes through, the scale fills, and the legend counts up (**"1 of 3"**). The count on the card and in the ledger follows.
 
-### FIN-GOA-14 — Edit a goal
-**Steps:** On the goal detail, click **"Edit"**.
-**Expected:** An **"Edit goal"** form with Name / Target amount / Target date and a warn callout: **"Heads up:"** / *"the \"saved so far\" figure above is the sum of your contributions. Editing this goal doesn't change that — add or remove a contribution instead."* The saved amount is **not** editable here. On save → banner **"Goal updated"** / **"Name, target, and date are now in effect."** / **"Your contribution history is unchanged — add or remove a contribution to adjust the saved amount."**
+### FIN-GOA-14 — Closing a goal by hand
+**Steps:** Click **"Mark done"**.
+**Expected:** Confirm **"Mark this sheet done?"** / *"The paper will be stamped as closed. Your 3 steps stay as they are — you can reopen it later."* / **"Mark done"**. Confirm → banner **"Sheet closed"** / **"It is stamped as done."** / **"Reopen it if you change your mind."** The stamp reads **"Closed"** and the foot button becomes **"Reopen sheet"**.
 
-### FIN-GOA-15 — Goal status and pace
-**Steps:** Create goals in different states and read their cards.
-**Expected:**
-- `saved >= target` → **"Goal reached. Nice."** on the card; the **"+ Add a contribution"** button is **hidden** on the detail screen.
-- Target date in the past and not completed → pace **"Overdue"**; the detail shows **"Target date passed. Either extend it or close the goal."**
-- Pace word **"Pace: Ahead"** / **"Pace: Behind"** is shown at the bottom of the card **only** for the ahead/behind states. On-track, completed and expired hide the word and show only the percentage chip.
-- The chip shows the **percent**, with the title attribute `"{pct}% saved vs target pace"`.
+### FIN-GOA-15 — Reopening a goal
+**Steps:** On a closed goal, click **"Reopen sheet"**.
+**Expected:** Banner **"Sheet reopened"** / **"It is open again."** / **"You can close it by hand whenever it is done."**
 
-### FIN-GOA-16 — Required-per-month edge cases
-**Expected:** On the detail card, **"Required per month"** shows **"— done —"** when the goal is complete and **"— past due —"** when the target date has passed with money still outstanding.
+### FIN-GOA-16 — A late goal
+**Steps:** Create a goal whose due date has passed and which still has unticked steps.
+**Expected:** The stamp reads **"Late"**. On a certificate the status text reads **"LATE"**.
 
-### FIN-GOA-17 — Delete a goal
-**Steps:** Scroll to the goal's **"Danger zone"**; click **"Delete goal"**.
-**Expected:** Confirm **"Delete this goal?"** / *"{n} contribution entries will be removed. This cannot be undone."* / **"Delete goal"**. Confirm → banner **"Goal deleted"** / **"The goal and its contribution history are gone."** / **"Your accounts and transactions were not touched."** and the app navigates to `#/goals`.
+### FIN-GOA-17 — Edit a goal
+**Steps:** On the goal, click **"Edit sheet"** (or **"Edit certificate"**).
+**Expected:** The edit form shows the title, the notes, the due date and the schedule — each step's statement, amount (certificates only) and date are editable fields, and a new row carries a statement, a date and an amount. On save → banner **"Goal updated"** / **"Your changes are saved."** / **"Tick the steps you have done on the goal itself."**
 
-### FIN-GOA-18 — Goal not found
+### FIN-GOA-18 — A goal never touches the ledger
+**Steps:** Record an account balance; add milestones to a goal; re-read the balance.
+**Expected:** The balance is **unchanged**, and no transaction is created. A goal is a plan, not a pot.
+
+### FIN-GOA-19 — Delete a goal
+**Steps:** Scroll to the goal's **"Danger zone"**; click **"Delete sheet"** (or **"Delete certificate"**).
+**Expected:** Confirm **"Delete this sheet?"** / *"The paper and its 3 steps will be removed. This cannot be undone."* / **"Delete sheet"**. Confirm → banner **"Sheet deleted"** / **"The paper and its schedule are gone."** / **"Your accounts and transactions were not touched."** and the app navigates to `#/goals`.
+
+### FIN-GOA-20 — Goal not found
 **Steps:** Navigate to `#/goals/does-not-exist`.
 **Expected:** **"Goal not found."** with a **"Back to goals"** button.
 

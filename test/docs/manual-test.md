@@ -447,7 +447,7 @@
 4. Open it a third time and press **Escape**.
 5. Open it a fourth time and click the backdrop.
 6. Open **Transactions** and click **"How transactions work →"**.
-7. Open **Goals** and click **"How goals work →"**.
+7. Open **Goals** and click **"How the two kinds of goal work"**.
 8. On Home, open the empty **Accounts** card and the empty **Transactions** card and check their learn-more links.
 
 **Test Data:** None.
@@ -455,7 +455,7 @@
 **Expected Result:**
 - Accounts shows a 96×96 muted SVG illustration (60% opacity, no emoji), the title **"No accounts yet"**, the description *"Open an account for cash, a bank, a wallet, or a card. Each account tracks what's there now."*, a primary CTA **"+ Add your first account"** and a **"How accounts work →"** link.
 - Transactions shows **"No transactions yet"** / *"Record income, expenses, or transfers. Each one updates the account it touches."* with the CTA **"+ Add transaction"** and a **"How transactions work →"** link.
-- Goals shows **"Write down what you're doing"** / *"A goal is a note with a checklist under it. Add a ৳ target and it becomes a certificate instead — a promise with an amount and a deadline."* with the CTA **"+ New goal"** and a **"How goals work →"** link.
+- Goals shows **"Write down what you're doing"** / *"A goal is a note with a checklist under it, or a promise with an amount and a deadline. You pick which paper you are writing."* with the CTA **"+ New goal"** and a **"How the two kinds of goal work"** link.
 - Home reuses the same empty state for its Accounts and Transactions cards, including the learn-more links.
 - The overlay opens as a 480px modal with a blurred backdrop, titled **"How accounts work"**, **"How transactions work"** or **"How goals work"**, and carries the matching explainer copy.
 - All four dismissal paths work: **×**, **"Got it"**, **Escape** and the backdrop. The backdrop is a full-bleed button labelled *"Close dialog"*.

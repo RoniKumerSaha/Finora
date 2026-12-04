@@ -22,9 +22,11 @@ interface EmptyStateProps {
   description?: string;
   cta?: { to: string; label: string };
   learnMoreTopic?: HelpTopic;
+  /** The label for the learn-more link. Defaults to "How <topic> work". */
+  learnMoreLabel?: string;
 }
 
-export function EmptyState({ illustration, title, description, cta, learnMoreTopic }: EmptyStateProps) {
+export function EmptyState({ illustration, title, description, cta, learnMoreTopic, learnMoreLabel }: EmptyStateProps) {
   const { open, dialog } = useHelpOverlay();
   return (
     <>
@@ -50,7 +52,7 @@ export function EmptyState({ illustration, title, description, cta, learnMoreTop
             onClick={() => open(learnMoreTopic)}
             className="block mx-auto mt-3 t-13 text-primary hover:underline focus-visible:outline-none focus-visible:underline"
           >
-            How {learnMoreTopic} work →
+            {learnMoreLabel ?? `How ${learnMoreTopic} work`}
           </button>
         )}
       </div>

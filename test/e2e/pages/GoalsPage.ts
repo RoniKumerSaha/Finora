@@ -100,7 +100,7 @@ export class GoalsPage extends BasePage {
 
   /** The learn-more link on the shared empty state. */
   get learnMoreLink(): Locator {
-    return this.page.getByRole('button', { name: 'How goals work →' });
+    return this.page.getByRole('button', { name: 'How the two kinds of goal work' });
   }
 
   /** Every goal card — both kinds. */

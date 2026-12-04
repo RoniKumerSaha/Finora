@@ -94,9 +94,9 @@
     },
     "goals": {
       "title": "Write down what you're doing",
-      "description": "A goal is a note with a checklist under it. Add a ৳ target and it becomes a certificate instead — a promise with an amount and a deadline.",
+      "description": "A goal is a note with a checklist under it, or a promise with an amount and a deadline. You pick which paper you are writing.",
       "cta": "+ New goal",
-      "learnMore": "How goals work →",
+      "learnMore": "How the two kinds of goal work",
       "overlayTitle": "How goals work"
     },
     "overlay": {

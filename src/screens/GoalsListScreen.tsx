@@ -203,9 +203,10 @@ export function GoalsListScreen() {
           <EmptyState
             illustration={<GoalsIllustration />}
             title="Write down what you're doing"
-            description="A goal is a note with a checklist under it. Add a ৳ target and it becomes a certificate instead — a promise with an amount and a deadline."
+            description="A goal is a note with a checklist under it, or a promise with an amount and a deadline. You pick which paper you are writing."
             cta={{ to: '/goals/add', label: '+ New goal' }}
             learnMoreTopic="goals"
+            learnMoreLabel="How the two kinds of goal work"
           />
         </section>
       ) : (

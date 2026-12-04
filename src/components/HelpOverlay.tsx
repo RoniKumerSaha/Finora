@@ -53,16 +53,19 @@ const PAGES: Record<HelpTopic, HelpPage> = {
     title: 'How goals work',
     body: (
       <>
-        <p>A goal is a document, not a savings pot. You write down what you are doing, and
-        you break it into steps you can tick off — "book the bus", "ask my brother", "pack".</p>
-        <p>Goals print two kinds of paper. A goal with no target is a <b>sheet</b> — a note,
-        with a checklist under it and no money on it anywhere. A goal with a ৳ target is a
-        <b> certificate</b> — a promise with an amount and a deadline, and its steps become
-        the milestones of that promise.</p>
-        <p>There is no type to choose. Fill in the target and the goal becomes a certificate;
-        clear it and it goes back to being a sheet. A goal never moves your account balances
-        and never creates a transaction — the target is what you said you would do, not a
-        running total we keep for you.</p>
+        <p>Goals print two kinds of paper, and you say which one you are writing.</p>
+        <p>A <b>sheet</b> is a note you wrote yourself: a title, a checklist of things to
+        do, and nothing else. "Renew my passport", "learn guitar", "book the bus". No
+        money appears anywhere on it — a step on a sheet is a thing to <i>do</i>, not a
+        thing to buy.</p>
+        <p>A <b>certificate</b> is a promise: an amount, a deadline, and the milestones
+        that make it up. "Save ৳300,000 for an emergency fund". Each milestone carries its
+        own ৳, because a milestone is a <i>part</i> of the promise.</p>
+        <p>Every step and every milestone can carry a date — the day it is due, or the
+        deadline for that part of the promise. Leave it blank and it stays blank.</p>
+        <p>A goal never moves your account balances and never creates a transaction. The
+        target is what you said you would do, not a running total the app keeps for
+        you.</p>
       </>
     ),
   },
